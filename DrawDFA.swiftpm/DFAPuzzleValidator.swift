@@ -35,14 +35,20 @@ struct DFAPuzzleValidator {
             "same number of",
             "equal 0",
             "equal 1",
+            "equal a",
+            "equal b",
             "equal '0",
             "equal '1",
+            "equal 'a",
+            "equal 'b",
             "same count",
             "equal count",
             "palindrome",
             "balanced brackets",
             "0^n",
-            "1^n"
+            "1^n",
+            "a^n",
+            "b^n"
         ]
         for term in forbidden {
             if lower.contains(term) {
@@ -59,7 +65,8 @@ struct DFAPuzzleValidator {
         regexPattern: String?,
         candidatePassing: [String],
         candidateFailing: [String],
-        targetCount: Int = 3
+        targetCount: Int = 3,
+        alphabet: [Character] = ["0", "1"]
     ) -> (passing: [String], failing: [String], isValidRegex: Bool) {
         guard let pattern = regexPattern, !pattern.isEmpty else {
             return (candidatePassing, candidateFailing, false)
@@ -75,9 +82,10 @@ struct DFAPuzzleValidator {
             return regex.firstMatch(in: s, options: [], range: range) != nil
         }
         
-        // Sanitize candidates to binary characters only
+        // Sanitize candidates to alphabet characters only
+        let alphabetSet = Set(alphabet)
         func sanitize(_ s: String) -> String {
-            return s.trimmingCharacters(in: .whitespacesAndNewlines).filter { $0 == "0" || $0 == "1" }
+            return s.trimmingCharacters(in: .whitespacesAndNewlines).filter { alphabetSet.contains($0) }
         }
         
         var validPassing: [String] = []
@@ -96,15 +104,22 @@ struct DFAPuzzleValidator {
             }
         }
         
-        // BFS candidates pool over binary strings of lengths 1 to 5 (prioritize non-empty, then empty)
-        let bfsPool: [String] = [
-            "0", "1",
-            "00", "01", "10", "11",
-            "000", "001", "010", "011", "100", "101", "110", "111",
-            "0000", "0001", "0010", "0011", "0100", "0101", "0110", "0111",
-            "1000", "1001", "1010", "1011", "1100", "1101", "1110", "1111",
-            ""
-        ]
+        // Dynamic BFS candidates pool over alphabet with adaptive depth limit
+        let maxDepth = alphabet.count <= 2 ? 4 : (alphabet.count == 3 ? 3 : 2)
+        var bfsPool: [String] = []
+        var currentLevelStrings = [""]
+        for _ in 1...maxDepth {
+            var nextLevel: [String] = []
+            for base in currentLevelStrings {
+                for char in alphabet {
+                    let nextStr = base + String(char)
+                    nextLevel.append(nextStr)
+                    bfsPool.append(nextStr)
+                }
+            }
+            currentLevelStrings = nextLevel
+        }
+        bfsPool.append("") // Include empty string ε at the end
         
         // Synthesize missing passing strings
         if validPassing.count < targetCount {

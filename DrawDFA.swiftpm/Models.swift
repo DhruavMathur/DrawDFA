@@ -99,14 +99,46 @@ struct DFALevel: Codable, Equatable, Identifiable {
     var passingStrings: [String]
     var failingStrings: [String]
     var regexPattern: String?
+    var alphabet: [Character]
     
-    init(id: Int, title: String, ruleDescription: String, passingStrings: [String], failingStrings: [String], regexPattern: String? = nil) {
+    init(id: Int, title: String, ruleDescription: String, passingStrings: [String], failingStrings: [String], regexPattern: String? = nil, alphabet: [Character] = ["0", "1"]) {
         self.id = id
         self.title = title
         self.ruleDescription = ruleDescription
         self.passingStrings = passingStrings
         self.failingStrings = failingStrings
         self.regexPattern = regexPattern
+        self.alphabet = alphabet
+    }
+    
+    enum CodingKeys: String, CodingKey {
+        case id, title, ruleDescription, passingStrings, failingStrings, regexPattern, alphabetStrings
+    }
+    
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(Int.self, forKey: .id)
+        title = try container.decode(String.self, forKey: .title)
+        ruleDescription = try container.decode(String.self, forKey: .ruleDescription)
+        passingStrings = try container.decode([String].self, forKey: .passingStrings)
+        failingStrings = try container.decode([String].self, forKey: .failingStrings)
+        regexPattern = try container.decodeIfPresent(String.self, forKey: .regexPattern)
+        if let strings = try container.decodeIfPresent([String].self, forKey: .alphabetStrings) {
+            alphabet = strings.compactMap { $0.first }
+        } else {
+            alphabet = ["0", "1"]
+        }
+    }
+    
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(title, forKey: .title)
+        try container.encode(ruleDescription, forKey: .ruleDescription)
+        try container.encode(passingStrings, forKey: .passingStrings)
+        try container.encode(failingStrings, forKey: .failingStrings)
+        try container.encodeIfPresent(regexPattern, forKey: .regexPattern)
+        try container.encode(alphabet.map { String($0) }, forKey: .alphabetStrings)
     }
 }
 

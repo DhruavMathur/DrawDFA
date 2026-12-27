@@ -3,10 +3,11 @@ import SwiftUI
 struct MainCanvasView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var vm: MachineViewModel
+    @ObservedObject private var gameManager = GameManager.shared
     @State private var showingSymbolAlert = false
     @State private var pendingTransitionStart: UUID?
     @State private var pendingTransitionEnd: UUID?
-    @State private var transitionSymbolParam: String = "0"
+    @State private var transitionSymbolParam: String = ""
     
     
     @State private var isDrawModeEnabled = false
@@ -99,7 +100,9 @@ struct MainCanvasView: View {
                     
                     TextField("Enter string (leave blank for ε)", text: $vm.testString)
                         .textFieldStyle(.roundedBorder)
-                        .keyboardType(.numberPad)
+                        .keyboardType(.asciiCapable)
+                        .autocorrectionDisabled(true)
+                        .textInputAutocapitalization(.never)
                         .frame(maxWidth: 350)
                         
                     Button(action: {
@@ -129,8 +132,9 @@ struct MainCanvasView: View {
             }
         }
         .alert("Add Transition", isPresented: $showingSymbolAlert) {
-            TextField("Symbols (e.g. 0, 1)", text: $transitionSymbolParam)
-                .keyboardType(.numbersAndPunctuation)
+            let alphabetPrompt = (gameManager.currentLevel?.alphabet ?? ["0", "1"]).map { String($0) }.joined(separator: ", ")
+            TextField("Symbols (e.g. \(alphabetPrompt))", text: $transitionSymbolParam)
+                .keyboardType(.asciiCapable)
                 .autocorrectionDisabled(true)
                 .textInputAutocapitalization(.never)
             Button("Add") {
@@ -150,7 +154,8 @@ struct MainCanvasView: View {
                 pendingTransitionEnd = nil
             }
         } message: {
-            Text("Enter the input symbol for this path.")
+            let alphabetPrompt = (gameManager.currentLevel?.alphabet ?? ["0", "1"]).map { String($0) }.joined(separator: ", ")
+            Text("Enter the input symbol(s) for this path (Allowed: \(alphabetPrompt)).")
         }
         .sheet(isPresented: $showingInfoSheet) {
             HelpInstructionsView()

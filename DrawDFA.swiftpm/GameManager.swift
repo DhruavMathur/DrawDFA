@@ -35,12 +35,12 @@ class GameManager: ObservableObject {
     private var recentPuzzles: [String] = []
     
     private let puzzleCategories = [
-        "Prefix / Suffix: A starting or ending sequence (e.g. ends in '010', starts with '00', ends in '11', starts and ends with the same symbol)",
-        "Substring Exclusion: Must NOT contain a specific substring (e.g. does NOT contain '11', does NOT contain '00')",
-        "Parity & Modulo: Parity or divisibility (e.g. odd number of 1s, even number of 0s, total length is even, count of 1s is a multiple of 3)",
-        "Positional Constraint: A constraint on a fixed position (e.g. second symbol is '1', third symbol from end is '0')",
-        "Count Bounds: An upper or lower bound on occurrences (e.g. contains at least two '0's, contains at most one '1', exactly two '1's)",
-        "Alternation: Patterns of alternating symbols (e.g. strictly alternating 0s and 1s, no consecutive identical symbols)"
+        "Substring & Sequence Tracking: Must contain or not contain a specific pattern (e.g. contains 'aba', contains '101', contains 'abc', does NOT contain 'aa', does NOT contain '00')",
+        "Lexical & Symbol Ordering: Symbols must appear in a specific progression or order (e.g. all 'a's must precede all 'b's [^a*b*$], or no symbol 'c' can appear before 'a')",
+        "Alternating Patterns: Symbols must alternate strictly (e.g. alternating 'ab', alternating '01', no two consecutive identical symbols)",
+        "Boundary & Enclosure: Strings that start with symbol X and end with symbol Y (e.g. starts with 'a' and ends with 'b', starts and ends with the same symbol)",
+        "Parity & Modulo: The total count of a specific symbol modulo K has a remainder (e.g. count of 'a's is even, count of '1's is a multiple of 3, total length is divisible by 2)",
+        "Token / Identifier Syntax: Mimics programming language tokens (e.g. starts with a letter 'a' or 'b' followed by digits '0' or '1')"
     ]
     
     @Published var isLiveTesting = false
@@ -200,6 +200,11 @@ class GameManager: ObservableObject {
             draftFailing = ["1", "111", "01"]
         }
 
+        // Default active alphabet (rotate or pick randomly from profiles if generating fresh)
+        var activeAlphabet: [Character] = draftRule == nil 
+            ? (AlphabetProfile.profiles.randomElement()?.symbols ?? ["a", "b"])
+            : ["0", "1"]
+
         // Tier 2: If Cloud LLM Provider is configured, creatively generate or refine using the Cloud LLM
         if CloudLLMService.shared.isConfigured {
             let selectedCategory = puzzleCategories.randomElement()
@@ -209,8 +214,16 @@ class GameManager: ObservableObject {
                     proposedTitle: draftTitle,
                     proposedRule: draftRule,
                     categoryHint: selectedCategory,
+                    alphabet: activeAlphabet,
                     recentTitles: recentPuzzles
                 )
+                
+                if let returnedAlphabet = cloudResult.alphabet, !returnedAlphabet.isEmpty {
+                    let chars = returnedAlphabet.compactMap { $0.first }
+                    if !chars.isEmpty {
+                        activeAlphabet = chars
+                    }
+                }
                 
                 draftTitle = cloudResult.refinedTitle
                 draftRule = cloudResult.refinedRule
@@ -227,7 +240,8 @@ class GameManager: ObservableObject {
             let (verifiedPassing, verifiedFailing, isValid) = DFAPuzzleValidator.validateAndSynthesize(
                 regexPattern: regex,
                 candidatePassing: draftPassing,
-                candidateFailing: draftFailing
+                candidateFailing: draftFailing,
+                alphabet: activeAlphabet
             )
             
             if isValid && !verifiedPassing.isEmpty && !verifiedFailing.isEmpty {
@@ -243,7 +257,8 @@ class GameManager: ObservableObject {
                     ruleDescription: rule,
                     passingStrings: verifiedPassing,
                     failingStrings: verifiedFailing,
-                    regexPattern: regex
+                    regexPattern: regex,
+                    alphabet: activeAlphabet
                 )
             }
         }
@@ -256,43 +271,57 @@ class GameManager: ObservableObject {
         let mockLevels = [
             DFALevel(
                 id: 99,
-                title: "Mock AI: Even 1s",
-                ruleDescription: "Draw a DFA that accepts strings with an even number of 1s.",
-                passingStrings: ["11", "00", "0101"],
-                failingStrings: ["1", "111", "01"],
-                regexPattern: "^0*(10*10*)*$"
+                title: "Pattern: Contains 'aba'",
+                ruleDescription: "Draw a DFA that accepts strings containing the substring 'aba'.",
+                passingStrings: ["aba", "aaba", "abab"],
+                failingStrings: ["ab", "ba", "bb"],
+                regexPattern: "^[ab]*aba[ab]*$",
+                alphabet: ["a", "b"]
             ),
             DFALevel(
                 id: 100,
-                title: "Mock AI: Starts with 1",
-                ruleDescription: "Draw a DFA that accepts strings starting with '1'.",
-                passingStrings: ["1", "10", "110"],
-                failingStrings: ["0", "01", "011"],
-                regexPattern: "^1[01]*$"
+                title: "Order: Lexical (a*b*c*)",
+                ruleDescription: "Draw a DFA where all 'a's precede all 'b's, which precede all 'c's.",
+                passingStrings: ["abc", "aabbcc", "ac"],
+                failingStrings: ["ba", "cba", "bca"],
+                regexPattern: "^a*b*c*$",
+                alphabet: ["a", "b", "c"]
             ),
             DFALevel(
                 id: 101,
-                title: "Mock AI: Odd 0s",
-                ruleDescription: "Draw a DFA that accepts strings with an odd number of 0s.",
-                passingStrings: ["0", "101", "000"],
-                failingStrings: ["11", "00", "1001"],
-                regexPattern: "^1*(01*01*)*01*$"
+                title: "Alternating: Strict 'ab'",
+                ruleDescription: "Draw a DFA that accepts strings of strictly alternating 'a' and 'b'.",
+                passingStrings: ["ab", "abab", "ababa"],
+                failingStrings: ["aa", "bb", "aab"],
+                regexPattern: "^(ab)*a?$|^(ba)*b?$",
+                alphabet: ["a", "b"]
             ),
             DFALevel(
                 id: 102,
-                title: "Mock AI: No 11",
-                ruleDescription: "Draw a DFA that accepts strings that DO NOT contain '11'.",
-                passingStrings: ["10", "010", "000"],
-                failingStrings: ["11", "0110", "111"],
-                regexPattern: "^(0|10)*1?$"
+                title: "Ternary: Ends in '0'",
+                ruleDescription: "Draw a DFA that accepts ternary strings ending with '0'.",
+                passingStrings: ["0", "10", "20"],
+                failingStrings: ["1", "2", "12"],
+                regexPattern: "^[012]*0$",
+                alphabet: ["0", "1", "2"]
             ),
             DFALevel(
                 id: 103,
-                title: "Mock AI: Length > 2",
-                ruleDescription: "Draw a DFA that accepts strings strictly longer than 2 characters.",
-                passingStrings: ["000", "1010", "111"],
-                failingStrings: ["0", "11", ""],
-                regexPattern: "^[01]{3,}$"
+                title: "Tokens: Identifier Prefix",
+                ruleDescription: "Draw a DFA that starts with a letter ('a' or 'b') followed by any symbols.",
+                passingStrings: ["a0", "b1", "a"],
+                failingStrings: ["0a", "1b", "0"],
+                regexPattern: "^[ab][ab01]*$",
+                alphabet: ["a", "b", "0", "1"]
+            ),
+            DFALevel(
+                id: 104,
+                title: "Parity: Even 1s",
+                ruleDescription: "Draw a DFA that accepts binary strings with an even number of 1s.",
+                passingStrings: ["11", "00", "0101"],
+                failingStrings: ["1", "111", "01"],
+                regexPattern: "^0*(10*10*)*$",
+                alphabet: ["0", "1"]
             )
         ]
         

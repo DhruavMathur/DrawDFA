@@ -67,12 +67,17 @@ struct GameOverlayView: View {
                 VStack {
                     HStack {
                         
-                        Text(level.ruleDescription)
-                            .font(.headline)
-                            .padding()
-                            .background(Color(UIColor.systemBackground).opacity(0.9))
-                            .clipShape(RoundedRectangle(cornerRadius: 15))
-                            .shadow(radius: 5)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(level.ruleDescription)
+                                .font(.headline)
+                            Text("Alphabet: Σ = { \(level.alphabet.map { String($0) }.joined(separator: ", ")) }")
+                                .font(.caption.monospaced().bold())
+                                .foregroundColor(.blue)
+                        }
+                        .padding()
+                        .background(Color(UIColor.systemBackground).opacity(0.9))
+                        .clipShape(RoundedRectangle(cornerRadius: 15))
+                        .shadow(radius: 5)
                         
                         Spacer()
                         
@@ -180,7 +185,21 @@ struct GameOverlayView: View {
                     Text(level.ruleDescription)
                         .font(.headline)
                         .multilineTextAlignment(.center)
-                        .padding(.vertical, 10)
+                        .padding(.vertical, 6)
+                        
+                    HStack(spacing: 6) {
+                        Text("Alphabet:")
+                            .font(.caption.bold())
+                            .foregroundColor(.secondary)
+                        Text("Σ = { \(level.alphabet.map { String($0) }.joined(separator: ", ")) }")
+                            .font(.caption.monospaced().bold())
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(Color.blue.opacity(0.12))
+                            .foregroundColor(.blue)
+                            .clipShape(Capsule())
+                    }
+                    .padding(.bottom, 4)
                         
                     if gameManager.currentMode == .endlessAI {
                         HStack(spacing: 8) {

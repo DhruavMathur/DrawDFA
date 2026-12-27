@@ -246,3 +246,184 @@ final class CampaignProgressPersistenceTests: XCTestCase {
         XCTAssertEqual(gameManager.campaignIndex, 0)
     }
 }
+
+final class MultiAlphabetAutomatonTests: XCTestCase {
+    
+    /// Test DFA simulation over letter alphabet {a, b} (Contains "aba")
+    func testContainsABAPatternOverLetters() {
+        let q0 = StateNode(name: "q0", position: .zero, isStartState: true, isAcceptingState: false)
+        let q1 = StateNode(name: "q1", position: .zero, isStartState: false, isAcceptingState: false)
+        let q2 = StateNode(name: "q2", position: .zero, isStartState: false, isAcceptingState: false)
+        let q3 = StateNode(name: "q3", position: .zero, isStartState: false, isAcceptingState: true)
+        let nodes = [q0, q1, q2, q3]
+        
+        let transitions = [
+            Transition(fromNodeID: q0.id, toNodeID: q1.id, symbols: ["a"]),
+            Transition(fromNodeID: q0.id, toNodeID: q0.id, symbols: ["b"]),
+            
+            Transition(fromNodeID: q1.id, toNodeID: q1.id, symbols: ["a"]),
+            Transition(fromNodeID: q1.id, toNodeID: q2.id, symbols: ["b"]),
+            
+            Transition(fromNodeID: q2.id, toNodeID: q3.id, symbols: ["a"]),
+            Transition(fromNodeID: q2.id, toNodeID: q0.id, symbols: ["b"]),
+            
+            Transition(fromNodeID: q3.id, toNodeID: q3.id, symbols: ["a", "b"])
+        ]
+        
+        // Passing strings
+        XCTAssertTrue(AutomatonEngine.evaluate(input: "aba", nodes: nodes, transitions: transitions))
+        XCTAssertTrue(AutomatonEngine.evaluate(input: "aaba", nodes: nodes, transitions: transitions))
+        XCTAssertTrue(AutomatonEngine.evaluate(input: "babab", nodes: nodes, transitions: transitions))
+        
+        // Failing strings
+        XCTAssertFalse(AutomatonEngine.evaluate(input: "ab", nodes: nodes, transitions: transitions))
+        XCTAssertFalse(AutomatonEngine.evaluate(input: "ba", nodes: nodes, transitions: transitions))
+        XCTAssertFalse(AutomatonEngine.evaluate(input: "bb", nodes: nodes, transitions: transitions))
+        XCTAssertFalse(AutomatonEngine.evaluate(input: "", nodes: nodes, transitions: transitions))
+    }
+    
+    /// Test DFA simulation over ternary alphabet {0, 1, 2} (Ends in '0')
+    func testTernaryAlphabetDFA() {
+        let q0 = StateNode(name: "q0", position: .zero, isStartState: true, isAcceptingState: false)
+        let qAccept = StateNode(name: "qAccept", position: .zero, isStartState: false, isAcceptingState: true)
+        let nodes = [q0, qAccept]
+        
+        let transitions = [
+            Transition(fromNodeID: q0.id, toNodeID: qAccept.id, symbols: ["0"]),
+            Transition(fromNodeID: q0.id, toNodeID: q0.id, symbols: ["1", "2"]),
+            
+            Transition(fromNodeID: qAccept.id, toNodeID: qAccept.id, symbols: ["0"]),
+            Transition(fromNodeID: qAccept.id, toNodeID: q0.id, symbols: ["1", "2"])
+        ]
+        
+        XCTAssertTrue(AutomatonEngine.evaluate(input: "0", nodes: nodes, transitions: transitions))
+        XCTAssertTrue(AutomatonEngine.evaluate(input: "120", nodes: nodes, transitions: transitions))
+        XCTAssertTrue(AutomatonEngine.evaluate(input: "210", nodes: nodes, transitions: transitions))
+        
+        XCTAssertFalse(AutomatonEngine.evaluate(input: "1", nodes: nodes, transitions: transitions))
+        XCTAssertFalse(AutomatonEngine.evaluate(input: "2", nodes: nodes, transitions: transitions))
+        XCTAssertFalse(AutomatonEngine.evaluate(input: "01", nodes: nodes, transitions: transitions))
+    }
+}
+
+final class DynamicAlphabetCompletenessTests: XCTestCase {
+    
+    @MainActor
+    func testAlphabetCompletenessValidation() {
+        let vm = MachineViewModel()
+        let q0 = StateNode(name: "q0", position: .zero, isStartState: true, isAcceptingState: true)
+        vm.nodes = [q0]
+        
+        // Only has transition for 'a'
+        vm.transitions = [
+            Transition(fromNodeID: q0.id, toNodeID: q0.id, symbols: ["a"])
+        ]
+        
+        // Validating against {a, b} must fail because 'b' is missing
+        let isCompleteAB = vm.validateDFAMachine(alphabet: ["a", "b"])
+        XCTAssertFalse(isCompleteAB, "Should fail when missing symbol 'b' on alphabet {a, b}")
+        XCTAssertTrue(vm.toastMessage?.contains("'b'") ?? false)
+        
+        // Add 'b' transition
+        vm.transitions.append(Transition(fromNodeID: q0.id, toNodeID: q0.id, symbols: ["b"]))
+        let isNowComplete = vm.validateDFAMachine(alphabet: ["a", "b"])
+        XCTAssertTrue(isNowComplete, "Should pass when both 'a' and 'b' have transitions")
+        
+        // But validating against ternary {a, b, c} must now fail on 'c'
+        let isCompleteABC = vm.validateDFAMachine(alphabet: ["a", "b", "c"])
+        XCTAssertFalse(isCompleteABC, "Should fail when missing symbol 'c' on alphabet {a, b, c}")
+        XCTAssertTrue(vm.toastMessage?.contains("'c'") ?? false)
+    }
+}
+
+final class DynamicBFSValidatorTests: XCTestCase {
+    
+    func testBFSValidationOverLetters() {
+        // Pattern: starts with 'a' and ends with 'b' over {a, b}
+        let pattern = "^a[ab]*b$"
+        let (passing, failing, isValid) = DFAPuzzleValidator.validateAndSynthesize(
+            regexPattern: pattern,
+            candidatePassing: ["ab"],
+            candidateFailing: ["a", "ba"],
+            targetCount: 3,
+            alphabet: ["a", "b"]
+        )
+        
+        XCTAssertTrue(isValid)
+        XCTAssertEqual(passing.count, 3)
+        XCTAssertEqual(failing.count, 3)
+        
+        // Every passing string must start with 'a' and end with 'b'
+        for s in passing {
+            XCTAssertTrue(s.hasPrefix("a") && s.hasSuffix("b"), "String '\(s)' should match pattern")
+        }
+        
+        // No failing string may match the regex
+        for s in failing {
+            let matches = s.hasPrefix("a") && s.hasSuffix("b") && !s.isEmpty
+            XCTAssertFalse(matches, "String '\(s)' must not match pattern")
+        }
+    }
+    
+    func testBFSValidationOverTernaryAlphabet() {
+        // Pattern: contains '2' over {0, 1, 2}
+        let pattern = "^[012]*2[012]*$"
+        let (passing, failing, isValid) = DFAPuzzleValidator.validateAndSynthesize(
+            regexPattern: pattern,
+            candidatePassing: [],
+            candidateFailing: [],
+            targetCount: 3,
+            alphabet: ["0", "1", "2"]
+        )
+        
+        XCTAssertTrue(isValid)
+        XCTAssertEqual(passing.count, 3)
+        XCTAssertEqual(failing.count, 3)
+        
+        for s in passing {
+            XCTAssertTrue(s.contains("2"))
+        }
+        for s in failing {
+            XCTAssertFalse(s.contains("2"))
+        }
+    }
+}
+
+final class DFALevelCodableBackwardsCompatibilityTests: XCTestCase {
+    
+    func testLegacyJSONWithoutAlphabetDefaultsToBinary() throws {
+        let legacyJSON = """
+        {
+            "id": 42,
+            "title": "Legacy Level",
+            "ruleDescription": "Legacy description",
+            "passingStrings": ["01"],
+            "failingStrings": ["10"],
+            "regexPattern": "^[01]*01$"
+        }
+        """.data(using: .utf8)!
+        
+        let level = try JSONDecoder().decode(DFALevel.self, from: legacyJSON)
+        XCTAssertEqual(level.alphabet, ["0", "1"], "Legacy levels should default to binary alphabet")
+    }
+    
+    func testMultiSymbolLevelEncodesAndDecodesCleanly() throws {
+        let original = DFALevel(
+            id: 100,
+            title: "Letters Level",
+            ruleDescription: "Over letters {a, b, c}",
+            passingStrings: ["abc"],
+            failingStrings: ["cba"],
+            regexPattern: "^abc$",
+            alphabet: ["a", "b", "c"]
+        )
+        
+        let encoded = try JSONEncoder().encode(original)
+        let decoded = try JSONDecoder().decode(DFALevel.self, from: encoded)
+        
+        XCTAssertEqual(decoded.id, original.id)
+        XCTAssertEqual(decoded.alphabet, ["a", "b", "c"])
+        XCTAssertEqual(decoded.passingStrings, ["abc"])
+    }
+}
+

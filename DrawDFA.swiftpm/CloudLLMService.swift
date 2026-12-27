@@ -16,6 +16,27 @@ struct CloudVerificationResult: Codable {
     var passingStrings: [String]
     var failingStrings: [String]
     var explanation: String?
+    var alphabet: [String]?
+}
+
+struct AlphabetProfile: Identifiable {
+    let id: String
+    let name: String
+    let symbols: [Character]
+    let description: String
+    
+    var stringSymbols: [String] { symbols.map { String($0) } }
+    var formatted: String { "{ " + symbols.map { "'\($0)'" }.joined(separator: ", ") + " }" }
+}
+
+extension AlphabetProfile {
+    static let profiles: [AlphabetProfile] = [
+        AlphabetProfile(id: "two_letters", name: "Letters {a, b}", symbols: ["a", "b"], description: "Standard textbook alphabet over {a, b}"),
+        AlphabetProfile(id: "three_letters", name: "Letters {a, b, c}", symbols: ["a", "b", "c"], description: "Three-letter sequences and orderings over {a, b, c}"),
+        AlphabetProfile(id: "binary", name: "Binary {0, 1}", symbols: ["0", "1"], description: "Classic binary alphabet over {0, 1}"),
+        AlphabetProfile(id: "ternary", name: "Ternary {0, 1, 2}", symbols: ["0", "1", "2"], description: "Ternary digits and modulo arithmetic over {0, 1, 2}"),
+        AlphabetProfile(id: "identifier", name: "Mixed Tokens {a, b, 0, 1}", symbols: ["a", "b", "0", "1"], description: "Mini-lexer token strings over letters and digits")
+    ]
 }
 
 @MainActor
@@ -37,6 +58,7 @@ class CloudLLMService: ObservableObject {
         proposedTitle: String? = nil,
         proposedRule: String? = nil,
         categoryHint: String? = nil,
+        alphabet: [Character] = ["a", "b"],
         recentTitles: [String] = []
     ) async throws -> CloudVerificationResult {
         guard isConfigured else {
@@ -44,13 +66,17 @@ class CloudLLMService: ObservableObject {
         }
         
         let exclusionText = recentTitles.isEmpty ? "None" : recentTitles.map { "• \($0)" }.joined(separator: "\n")
-        let categoryText = categoryHint ?? "Choose a random distinct category: Substring Exclusion, Modulo/Parity, Positional, Prefix/Suffix, or Bounds."
+        let categoryText = categoryHint ?? "Choose a random distinct category: Substring Containment, Forbidden Sequences, Alternation, Lexical Ordering, or Boundary Matching."
+        
+        let alphabetSymbols = alphabet.map { String($0) }
+        let alphabetDisplay = "{ " + alphabetSymbols.joined(separator: ", ") + " }"
+        let alphabetRegexCharClass = "[" + alphabetSymbols.joined() + "]"
         
         let prompt: String
         if let title = proposedTitle, let rule = proposedRule {
             prompt = """
             You are a theoretical computer science professor and formal language expert specializing in Deterministic Finite Automata (DFA).
-            The DFA alphabet is strictly binary: {0, 1}.
+            The DFA alphabet for this puzzle is strictly: \(alphabetDisplay).
             
             A game designer proposed the following DFA puzzle:
             Title: "\(title)"
@@ -62,18 +88,20 @@ class CloudLLMService: ObservableObject {
             
             CRITICAL TASK:
             1. Check whether this rule defines a REGULAR language (solvable by a finite-state machine).
-               - Reminder: Counting unbounded symbols (e.g. "equal 0s and 1s", "same count of 0 and 1"), palindromes, or 0^n 1^n are NOT regular languages.
-               - If the rule is NOT regular, adapt it to the closest valid REGULAR language.
-            2. Provide a mathematically exact regular expression 'regexPattern' over {0,1} anchored with ^ and $ matching the language.
-            3. Provide 3 unique binary strings that 100% pass the rule and match the regex.
-            4. Provide 3 unique binary strings that 100% fail the rule and do NOT match the regex.
+               - Reminder: Counting unbounded symbols (e.g. equal symbol counts), palindromes, or a^n b^n are NOT regular languages.
+               - If the rule is NOT regular, adapt it to the closest valid REGULAR language over \(alphabetDisplay).
+            2. Provide a mathematically exact regular expression 'regexPattern' over \(alphabetDisplay) anchored with ^ and $ matching the language.
+            3. Provide 3 unique strings over \(alphabetDisplay) that 100% pass the rule and match the regex.
+            4. Provide 3 unique strings over \(alphabetDisplay) that 100% fail the rule and do NOT match the regex.
+            5. In the JSON response, include the 'alphabet' field containing: \(alphabetSymbols).
             
             Return your answer as a JSON object with this exact schema:
             {
               "isRegularLanguage": boolean,
               "refinedTitle": "string",
-              "refinedRule": "string (clear player-facing instruction)",
-              "regexPattern": "string (e.g. ^[01]*01$)",
+              "refinedRule": "string (clear player-facing instruction over \(alphabetDisplay))",
+              "regexPattern": "string (anchored with ^ and $)",
+              "alphabet": \(alphabetSymbols),
               "passingStrings": ["string", "string", "string"],
               "failingStrings": ["string", "string", "string"],
               "explanation": "string (brief note on how rule is regular and why test cases work)"
@@ -82,12 +110,13 @@ class CloudLLMService: ObservableObject {
         } else {
             prompt = """
             You are a puzzle game designer and theoretical computer science professor creating Deterministic Finite Automaton (DFA) logic puzzles.
-            The DFA alphabet is strictly binary: {0, 1}.
+            The DFA alphabet for this puzzle is strictly: \(alphabetDisplay).
+            Every candidate string must be constructed exclusively from symbols in \(alphabetDisplay).
             
             GOAL:
-            Design a FRESH, CREATIVE, and UNAMBIGUOUS DFA logic puzzle over {0, 1}.
+            Design a FRESH, CREATIVE, and UNAMBIGUOUS DFA logic puzzle over \(alphabetDisplay).
             
-            CATEGORY FOCUS:
+            PATTERN FOCUS:
             \(categoryText)
             
             STRICT EXCLUSION RULE:
@@ -97,17 +126,19 @@ class CloudLLMService: ObservableObject {
             
             CRITICAL REQUIREMENTS:
             1. The rule MUST define a REGULAR language (solvable by a finite-state machine).
-               - NEVER propose non-regular languages: no palindromes, no equal counts of 0 and 1, no unbounded counting.
-            2. Provide a mathematically exact regular expression 'regexPattern' over {0,1} anchored with ^ and $ matching the language.
-            3. Provide 3 unique binary strings that 100% pass the rule and match the regex.
-            4. Provide 3 unique binary strings that 100% fail the rule and do NOT match the regex.
+               - NEVER propose non-regular languages: no palindromes, no equal symbol counts, no unbounded counting.
+            2. Provide a mathematically exact regular expression 'regexPattern' over \(alphabetDisplay) anchored with ^ and $ matching the language (e.g. using \(alphabetRegexCharClass)*).
+            3. Provide 3 unique strings over \(alphabetDisplay) that 100% pass the rule and match the regex.
+            4. Provide 3 unique strings over \(alphabetDisplay) that 100% fail the rule and do NOT match the regex.
+            5. In the JSON response, include the 'alphabet' field containing: \(alphabetSymbols).
             
             Return your answer as a JSON object with this exact schema:
             {
               "isRegularLanguage": boolean,
               "refinedTitle": "string (catchy, descriptive name)",
-              "refinedRule": "string (clear player-facing instruction)",
+              "refinedRule": "string (clear player-facing instruction over \(alphabetDisplay))",
               "regexPattern": "string (anchored with ^ and $)",
+              "alphabet": \(alphabetSymbols),
               "passingStrings": ["string", "string", "string"],
               "failingStrings": ["string", "string", "string"],
               "explanation": "string (brief note on DFA states and why test cases work)"
@@ -239,7 +270,8 @@ class CloudLLMService: ObservableObject {
         do {
             let result = try await verifyAndGenerateTestCases(
                 proposedTitle: "Test Check",
-                proposedRule: "Strings that end in 01"
+                proposedRule: "Strings that end in 01",
+                alphabet: ["0", "1"]
             )
             return (true, "Connected! Rule: '\(result.refinedRule)', Regex: '\(result.regexPattern)'")
         } catch {

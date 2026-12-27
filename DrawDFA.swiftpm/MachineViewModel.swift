@@ -140,20 +140,20 @@ class MachineViewModel: ObservableObject {
         toastMessage = nil
     }
     
-    func validateDFAMachine() -> Bool {
+    func validateDFAMachine(alphabet: [Character]? = nil) -> Bool {
+        let activeAlphabet = alphabet ?? GameManager.shared.currentLevel?.alphabet ?? ["0", "1"]
         for node in nodes {
             let outTransitions = transitions.filter { $0.fromNodeID == node.id }
             var missingSymbols: [Character] = []
             
-            if !outTransitions.contains(where: { $0.symbols.contains("0") }) {
-                missingSymbols.append("0")
-            }
-            if !outTransitions.contains(where: { $0.symbols.contains("1") }) {
-                missingSymbols.append("1")
+            for symbol in activeAlphabet {
+                if !outTransitions.contains(where: { $0.symbols.contains(symbol) }) {
+                    missingSymbols.append(symbol)
+                }
             }
             
             if !missingSymbols.isEmpty {
-                let symbolStr = missingSymbols.map { "'\($0)'" }.joined(separator: " and ")
+                let symbolStr = missingSymbols.map { "'\($0)'" }.joined(separator: ", ")
                 let message = "Invalid DFA: State '\(node.name)' is missing a transition for \(symbolStr)."
                 self.toastMessage = message
                 
