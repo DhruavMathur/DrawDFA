@@ -156,22 +156,31 @@ class GameManager: ObservableObject {
         var draftPassing: [String] = []
         var draftFailing: [String] = []
 
+        // Select alphabet profile and pattern category up front so Tier 1 and Tier 2 stay aligned
+        var activeAlphabet: [Character] = AlphabetProfile.profiles.randomElement()?.symbols ?? ["a", "b"]
+        let selectedCategory = puzzleCategories.randomElement()
+        let alphabetSymbols = activeAlphabet.map { String($0) }
+        let alphabetDisplay = "{ " + alphabetSymbols.joined(separator: ", ") + " }"
+        let alphabetCharClass = "[" + alphabetSymbols.joined() + "]"
+        let exclusionText = recentPuzzles.isEmpty ? "None" : recentPuzzles.map { "• \($0)" }.joined(separator: "\n")
+
         #if canImport(FoundationModels)
         if #available(iOS 26.0, *) {
             if SystemLanguageModel.default.availability == .available {
                 do {
+                    let categoryText = selectedCategory ?? "Choose a creative regular-language pattern: substring containment, forbidden sequence, lexical ordering, alternation, or boundary matching."
                     let session = LanguageModelSession {
                         "You are an expert puzzle game designer and theoretical computer scientist creating Deterministic Finite Automaton (DFA) logic puzzles."
-                        "The DFA processes binary strings using only '0' and '1'."
+                        "The DFA alphabet for this puzzle is strictly: \(alphabetDisplay). Every string and regex MUST use ONLY symbols from \(alphabetDisplay)."
+                        "PATTERN FOCUS: \(categoryText)"
+                        "AVOID REPETITION: Do NOT generate anything similar to these recent puzzles:\n\(exclusionText)"
                         "The rule MUST define a REGULAR language solvable by a finite state machine."
-                        "Valid regular language types: ends with pattern (e.g. 'ends with 01'), starts with pattern (e.g. 'starts with 1'), contains or does not contain pattern (e.g. 'contains 11'), or parity count (e.g. 'even number of 1s')."
-                        "DO NOT propose non-regular languages like 'equal number of 0s and 1s', 'same count of 0 and 1', or 'palindromes'. Those are impossible for a DFA."
-                        "You MUST generate: 1) question title, 2) player-facing rule, 3) standard anchored regexPattern (^...$) over {0,1}, 4) step-by-step proof, 5) 3 passing strings matching regex, 6) 3 failing strings not matching regex."
-                        "Example: Title: 'Ends in 01', Rule: 'Strings ending in 01', regexPattern: '^[01]*01$', Passing: ['01', '101', '001'], Failing: ['10', '010', '11']."
+                        "DO NOT propose non-regular languages like equal symbol counts, palindromes, or a^n b^n / 0^n 1^n. Those are impossible for a DFA."
+                        "You MUST generate: 1) question title, 2) player-facing rule over \(alphabetDisplay), 3) standard anchored regexPattern (^...$) using symbols from \(alphabetCharClass), 4) step-by-step proof, 5) 3 unique passing strings matching regex, 6) 3 unique failing strings not matching regex."
                     }
                     
                     let response = try await session.respond(
-                        to: "Generate a new, simple, and unambiguous DFA logic puzzle with an anchored regexPattern and candidate test cases.",
+                        to: "Generate a fresh, unambiguous DFA logic puzzle over \(alphabetDisplay) with an anchored regexPattern and candidate test cases.",
                         generating: AIDFALevel.self
                     )
                     
@@ -192,23 +201,16 @@ class GameManager: ObservableObject {
 
         // If on-device draft was obtained, check semantic guardrail for non-regular rules
         if let rule = draftRule, !DFAPuzzleValidator.isPermissibleDFARule(rule: rule) {
-            print("Semantic guardrail caught non-regular rule: '\(rule)'. Adapting to parity...")
-            draftTitle = "Parity Check: Even 1s"
-            draftRule = "Draw a DFA that accepts strings containing an even number of 1s."
-            draftRegex = "^0*(10*10*)*$"
-            draftPassing = ["11", "00", "0101"]
-            draftFailing = ["1", "111", "01"]
+            print("Semantic guardrail caught non-regular rule: '\(rule)'. Discarding draft for regeneration...")
+            draftTitle = nil
+            draftRule = nil
+            draftRegex = nil
+            draftPassing = []
+            draftFailing = []
         }
-
-        // Default active alphabet (rotate or pick randomly from profiles if generating fresh)
-        var activeAlphabet: [Character] = draftRule == nil 
-            ? (AlphabetProfile.profiles.randomElement()?.symbols ?? ["a", "b"])
-            : ["0", "1"]
 
         // Tier 2: If Cloud LLM Provider is configured, creatively generate or refine using the Cloud LLM
         if CloudLLMService.shared.isConfigured {
-            let selectedCategory = puzzleCategories.randomElement()
-            
             do {
                 let cloudResult = try await CloudLLMService.shared.verifyAndGenerateTestCases(
                     proposedTitle: draftTitle,

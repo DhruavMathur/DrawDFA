@@ -151,29 +151,30 @@ struct AIDFALevel {
     @Guide(description: "A short, catchy title for the question")
     var title: String
     
-    @Guide(description: "A simple, mathematically rigorous rule for binary strings (e.g., 'must contain 101', 'ends with 01')")
+    @Guide(description: "A simple, mathematically rigorous rule for strings over the specified alphabet (e.g., 'contains aba', 'ends with 01', 'all a precede b')")
     var ruleDescription: String
     
-    @Guide(description: "A standard regular expression anchored with ^ and $ matching all binary strings over {0,1} that satisfy the rule. E.g. '^[01]*01$' for ends with 01, or '^[01]*11[01]*$' for contains 11.")
+    @Guide(description: "A standard regular expression anchored with ^ and $ matching all strings over the specified alphabet that satisfy the rule.")
     var regexPattern: String
     
     @Guide(description: "Before generating the strings, write out a brief step-by-step proof explaining exactly why your chosen passing strings mathematically satisfy the rule, and why your failing strings fail.")
     var stepByStepProof: String
     
-    @Guide(description: "3 unique binary strings that 100% satisfy the rule. Double-check these carefully against the regex.", .count(3))
+    @Guide(description: "3 unique strings using ONLY symbols from the specified alphabet that 100% satisfy the rule and match the regex.", .count(3))
     var passingStrings: [String]
     
-    @Guide(description: "3 unique binary strings that absolutely DO NOT satisfy the rule. Double-check these carefully against the regex.", .count(3))
+    @Guide(description: "3 unique strings using ONLY symbols from the specified alphabet that absolutely DO NOT satisfy the rule and do NOT match the regex.", .count(3))
     var failingStrings: [String]
     
-    func toDFALevel(id: Int) -> DFALevel {
+    func toDFALevel(id: Int, alphabet: [Character] = ["0", "1"]) -> DFALevel {
         return DFALevel(
             id: id,
             title: title,
             ruleDescription: ruleDescription,
             passingStrings: passingStrings,
             failingStrings: failingStrings,
-            regexPattern: regexPattern
+            regexPattern: regexPattern,
+            alphabet: alphabet
         )
     }
 }
