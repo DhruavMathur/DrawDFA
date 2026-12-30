@@ -1,9 +1,7 @@
 import XCTest
 import Foundation
 import CoreGraphics
-@testable import AppModule
-
-typealias Transition = AppModule.Transition
+@testable import DrawDFA
 
 final class AutomatonEngineTests: XCTestCase {
     
