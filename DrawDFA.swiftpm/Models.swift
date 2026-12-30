@@ -100,8 +100,24 @@ struct DFALevel: Codable, Equatable, Identifiable {
     var failingStrings: [String]
     var regexPattern: String?
     var alphabet: [Character]
+    var flavorText: String?
+    var difficulty: DFADifficulty?
+    var canonicalSignature: String?
+    var referenceDFA: ReferenceDFA?
     
-    init(id: Int, title: String, ruleDescription: String, passingStrings: [String], failingStrings: [String], regexPattern: String? = nil, alphabet: [Character] = ["0", "1"]) {
+    init(
+        id: Int,
+        title: String,
+        ruleDescription: String,
+        passingStrings: [String],
+        failingStrings: [String],
+        regexPattern: String? = nil,
+        alphabet: [Character] = ["0", "1"],
+        flavorText: String? = nil,
+        difficulty: DFADifficulty? = nil,
+        canonicalSignature: String? = nil,
+        referenceDFA: ReferenceDFA? = nil
+    ) {
         self.id = id
         self.title = title
         self.ruleDescription = ruleDescription
@@ -109,10 +125,29 @@ struct DFALevel: Codable, Equatable, Identifiable {
         self.failingStrings = failingStrings
         self.regexPattern = regexPattern
         self.alphabet = alphabet
+        self.flavorText = flavorText
+        self.difficulty = difficulty
+        self.canonicalSignature = canonicalSignature
+        self.referenceDFA = referenceDFA
+    }
+    
+    init(id: Int, puzzle: GeneratedPuzzle) {
+        self.id = id
+        self.title = puzzle.title
+        self.ruleDescription = puzzle.formalRule
+        self.passingStrings = puzzle.passingStrings
+        self.failingStrings = puzzle.failingStrings
+        self.regexPattern = nil
+        self.alphabet = puzzle.alphabet
+        self.flavorText = puzzle.flavorText
+        self.difficulty = puzzle.difficulty
+        self.canonicalSignature = puzzle.canonicalSignature
+        self.referenceDFA = puzzle.referenceDFA
     }
     
     enum CodingKeys: String, CodingKey {
         case id, title, ruleDescription, passingStrings, failingStrings, regexPattern, alphabetStrings
+        case flavorText, difficulty, canonicalSignature, referenceDFA
     }
     
     init(from decoder: Decoder) throws {
@@ -123,11 +158,12 @@ struct DFALevel: Codable, Equatable, Identifiable {
         passingStrings = try container.decode([String].self, forKey: .passingStrings)
         failingStrings = try container.decode([String].self, forKey: .failingStrings)
         regexPattern = try container.decodeIfPresent(String.self, forKey: .regexPattern)
-        if let strings = try container.decodeIfPresent([String].self, forKey: .alphabetStrings) {
-            alphabet = strings.compactMap { $0.first }
-        } else {
-            alphabet = ["0", "1"]
-        }
+        let strings = try container.decode([String].self, forKey: .alphabetStrings)
+        alphabet = strings.compactMap { $0.first }
+        flavorText = try container.decodeIfPresent(String.self, forKey: .flavorText)
+        difficulty = try container.decodeIfPresent(DFADifficulty.self, forKey: .difficulty)
+        canonicalSignature = try container.decodeIfPresent(String.self, forKey: .canonicalSignature)
+        referenceDFA = try container.decodeIfPresent(ReferenceDFA.self, forKey: .referenceDFA)
     }
     
     func encode(to encoder: Encoder) throws {
@@ -139,43 +175,9 @@ struct DFALevel: Codable, Equatable, Identifiable {
         try container.encode(failingStrings, forKey: .failingStrings)
         try container.encodeIfPresent(regexPattern, forKey: .regexPattern)
         try container.encode(alphabet.map { String($0) }, forKey: .alphabetStrings)
+        try container.encodeIfPresent(flavorText, forKey: .flavorText)
+        try container.encodeIfPresent(difficulty, forKey: .difficulty)
+        try container.encodeIfPresent(canonicalSignature, forKey: .canonicalSignature)
+        try container.encodeIfPresent(referenceDFA, forKey: .referenceDFA)
     }
 }
-
-#if canImport(FoundationModels)
-import FoundationModels
-
-@available(iOS 26.0, *)
-@Generable
-struct AIDFALevel {
-    @Guide(description: "A short, catchy title for the question")
-    var title: String
-    
-    @Guide(description: "A simple, mathematically rigorous rule for strings over the specified alphabet (e.g., 'contains aba', 'ends with 01', 'all a precede b')")
-    var ruleDescription: String
-    
-    @Guide(description: "A standard regular expression anchored with ^ and $ matching all strings over the specified alphabet that satisfy the rule.")
-    var regexPattern: String
-    
-    @Guide(description: "Before generating the strings, write out a brief step-by-step proof explaining exactly why your chosen passing strings mathematically satisfy the rule, and why your failing strings fail.")
-    var stepByStepProof: String
-    
-    @Guide(description: "3 unique strings using ONLY symbols from the specified alphabet that 100% satisfy the rule and match the regex.", .count(3))
-    var passingStrings: [String]
-    
-    @Guide(description: "3 unique strings using ONLY symbols from the specified alphabet that absolutely DO NOT satisfy the rule and do NOT match the regex.", .count(3))
-    var failingStrings: [String]
-    
-    func toDFALevel(id: Int, alphabet: [Character] = ["0", "1"]) -> DFALevel {
-        return DFALevel(
-            id: id,
-            title: title,
-            ruleDescription: ruleDescription,
-            passingStrings: passingStrings,
-            failingStrings: failingStrings,
-            regexPattern: regexPattern,
-            alphabet: alphabet
-        )
-    }
-}
-#endif

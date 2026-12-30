@@ -74,7 +74,8 @@ struct MainMenuScreen: View {
             .sheet(isPresented: $showingSavedSolutions) {
                 SavedSolutionsView { solution in
                     self.solutionToLoad = solution
-                    self.selectedMode = .campaign
+                    let isCampaign = solution.level.referenceDFA == nil && (0...2).contains(solution.level.id)
+                    self.selectedMode = isCampaign ? .campaign : .endlessAI
                     self.navigateToGame = true
                 }
             }

@@ -13,6 +13,7 @@ struct MainCanvasView: View {
     @State private var isDrawModeEnabled = false
     @State private var showingInfoSheet = false
     @State private var showingSavedSolutionsSheet = false
+    @State private var editingTransition: EditingTransitionRef? = nil
     
     var onLoadSavedSolution: ((SavedDFASolution) -> Void)? = nil
     
@@ -148,10 +149,12 @@ struct MainCanvasView: View {
                 }
                 pendingTransitionStart = nil
                 pendingTransitionEnd = nil
+                transitionSymbolParam = ""
             }
             Button("Cancel", role: .cancel) {
                 pendingTransitionStart = nil
                 pendingTransitionEnd = nil
+                transitionSymbolParam = ""
             }
         } message: {
             let alphabetPrompt = (gameManager.currentLevel?.alphabet ?? ["0", "1"]).map { String($0) }.joined(separator: ", ")
@@ -163,6 +166,9 @@ struct MainCanvasView: View {
         .sheet(isPresented: $showingSavedSolutionsSheet) {
             SavedSolutionsView(onLoadSolution: onLoadSavedSolution)
         }
+        .sheet(item: $editingTransition) { ref in
+            TransitionSymbolsSheet(transitionID: ref.id, vm: vm)
+        }
     }
     
     // MARK: - Subviews
@@ -171,7 +177,9 @@ struct MainCanvasView: View {
         ZStack {
             
             ForEach(vm.transitions) { transition in
-                TransitionEdgeView(transition: transition, vm: vm)
+                TransitionEdgeView(transition: transition, vm: vm) { id in
+                    editingTransition = EditingTransitionRef(id: id)
+                }
             }
             
             
@@ -268,7 +276,16 @@ struct HelpInstructionsView: View {
                 }
                 
                 Section(header: Text("Editing")) {
-                    InstructionRow(icon: "contextualmenu.and.cursorarrow", title: "Delete Elements", desc: "Long-press any Node or Transition arrow to open the Context Menu and delete it.")
+                    InstructionRow(
+                        icon: "circle.dashed",
+                        title: "Edit or Delete a State",
+                        desc: "Long-press any state node to open its context menu, where you can Delete Node, toggle Make Accepting / Make Normal, or Set as Start State."
+                    )
+                    InstructionRow(
+                        icon: "tag.fill",
+                        title: "Edit or Delete a Transition",
+                        desc: "Long-press the symbol label badge (the text box on the transition arrow). For a single symbol, tap Delete Transition. For multiple symbols, choose Edit / Remove Symbols… to remove individual symbols in a sheet (removing the last symbol deletes the transition and closes the sheet), or Delete All Symbols."
+                    )
                 }
             }
             .navigationTitle("How to Play")
@@ -416,9 +433,14 @@ struct StateNodeView: View {
 }
 
 // MARK: - TransitionEdge View
+struct EditingTransitionRef: Identifiable {
+    let id: UUID
+}
+
 struct TransitionEdgeView: View {
     let transition: Transition
     @ObservedObject var vm: MachineViewModel
+    var onEditSymbols: (UUID) -> Void = { _ in }
     
     var isActiveGroup: Bool {
         vm.currentActiveTransitionID == transition.id
@@ -547,6 +569,9 @@ struct TransitionEdgeView: View {
                         .foregroundColor(.white)
                         .clipShape(Capsule())
                         .overlay(Capsule().stroke(Color.white, lineWidth: 1))
+                        .padding(6)
+                        .contentShape(Capsule())
+                        .contextMenu { transitionContextMenu }
                         .position(labelPos)
                     
                 } else {
@@ -603,19 +628,117 @@ struct TransitionEdgeView: View {
                             .foregroundColor(.white)
                             .clipShape(Capsule())
                             .overlay(Capsule().stroke(Color.white, lineWidth: 1))
+                            .padding(6)
+                            .contentShape(Capsule())
+                            .contextMenu { transitionContextMenu }
                             .position(labelPos)
                     }
                 }
             }
-            .contentShape(Rectangle())
-            .contextMenu {
-                Button("Delete Transition(s)", role: .destructive) {
-                    withAnimation {
-                        vm.deleteTransition(id: transition.id)
+        )
+    }
+    
+    @ViewBuilder
+    private var transitionContextMenu: some View {
+        if transition.symbols.count > 1 {
+            Button {
+                onEditSymbols(transition.id)
+            } label: {
+                Label("Edit / Remove Symbols…", systemImage: "slider.horizontal.3")
+            }
+            Button(role: .destructive) {
+                withAnimation {
+                    vm.deleteTransition(id: transition.id)
+                }
+            } label: {
+                Label("Delete All Symbols", systemImage: "trash")
+            }
+        } else {
+            Button(role: .destructive) {
+                withAnimation {
+                    vm.deleteTransition(id: transition.id)
+                }
+            } label: {
+                Label("Delete Transition", systemImage: "trash")
+            }
+        }
+    }
+}
+
+struct TransitionSymbolsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let transitionID: UUID
+    @ObservedObject var vm: MachineViewModel
+    
+    private var transition: Transition? {
+        vm.transitions.first(where: { $0.id == transitionID })
+    }
+    
+    private var routeTitle: String {
+        guard let t = transition else { return "Transition" }
+        let fromName = vm.nodes.first(where: { $0.id == t.fromNodeID })?.name ?? "?"
+        let toName = vm.nodes.first(where: { $0.id == t.toNodeID })?.name ?? "?"
+        return "\(fromName) → \(toName)"
+    }
+    
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let t = transition {
+                    List {
+                        Section("Symbols on \(routeTitle)") {
+                            ForEach(t.symbols, id: \.self) { symbol in
+                                HStack {
+                                    Text("'\(String(symbol))'")
+                                        .font(.title3.monospaced().bold())
+                                    Spacer()
+                                    Button(role: .destructive) {
+                                        withAnimation {
+                                            vm.removeSymbol(symbol, from: transitionID)
+                                            if vm.transitions.first(where: { $0.id == transitionID }) == nil {
+                                                dismiss()
+                                            }
+                                        }
+                                    } label: {
+                                        Image(systemName: "trash.fill")
+                                            .foregroundColor(.red)
+                                    }
+                                    .buttonStyle(.borderless)
+                                }
+                                .padding(.vertical, 4)
+                            }
+                        }
+                        
+                        Section {
+                            Button(role: .destructive) {
+                                withAnimation {
+                                    vm.deleteTransition(id: transitionID)
+                                    dismiss()
+                                }
+                            } label: {
+                                HStack {
+                                    Spacer()
+                                    Label("Delete Entire Transition", systemImage: "trash")
+                                        .font(.body.bold())
+                                    Spacer()
+                                }
+                            }
+                        }
                     }
+                } else {
+                    Color.clear.onAppear { dismiss() }
                 }
             }
-        )
+            .navigationTitle("Edit Transition")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 }
 

@@ -26,6 +26,7 @@ struct SavedSolutionsView: View {
                 }
             }
         }
+        .modifier(LargerSheetPresentationModifier())
     }
     
     private var emptyStateView: some View {
@@ -104,6 +105,29 @@ struct SolutionCardRow: View {
                 }
             }
             
+            // Alphabet & Difficulty Badges
+            HStack(spacing: 8) {
+                Text("Σ = { \(solution.level.alphabet.map { String($0) }.joined(separator: ", ")) }")
+                    .font(.caption.monospaced().bold())
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Color.blue.opacity(0.12))
+                    .foregroundColor(.blue)
+                    .clipShape(Capsule())
+                
+                if let difficulty = solution.level.difficulty {
+                    let stateCount = solution.level.referenceDFA?.stateCount
+                    let diffLabel = stateCount.map { "\(difficulty.rawValue.capitalized) · \($0) states" } ?? difficulty.rawValue.capitalized
+                    Text(diffLabel)
+                        .font(.caption.bold())
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(difficulty == .easy ? Color.green.opacity(0.15) : (difficulty == .medium ? Color.orange.opacity(0.15) : Color.red.opacity(0.15)))
+                        .foregroundColor(difficulty == .easy ? .green : (difficulty == .medium ? .orange : .red))
+                        .clipShape(Capsule())
+                }
+            }
+            
             // Rule Description
             Text(solution.level.ruleDescription)
                 .font(.subheadline)
@@ -151,5 +175,20 @@ struct SolutionCardRow: View {
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .shadow(color: Color.black.opacity(0.04), radius: 5, x: 0, y: 2)
         .padding(.vertical, 4)
+    }
+}
+
+private struct LargerSheetPresentationModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                .presentationSizing(.page)
+        } else {
+            content
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+        }
     }
 }

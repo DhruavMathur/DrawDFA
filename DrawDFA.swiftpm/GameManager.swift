@@ -1,10 +1,6 @@
 import SwiftUI
 import Foundation
 
-#if canImport(FoundationModels)
-import FoundationModels
-#endif
-
 enum GameMode: String, CaseIterable {
     case campaign = "Campaign Mode"
     case endlessAI = "Endless AI Mode"
@@ -15,6 +11,13 @@ enum TestResult {
     case passed
     case failed
     case pending
+}
+
+private enum ParallelGraderOutcome: Sendable {
+    case equivalent
+    case counterexample(input: String, expectedAccepted: Bool, actualAccepted: Bool, hint: String?)
+    case error(String)
+    case cancelled
 }
 
 @MainActor
@@ -32,16 +35,21 @@ class GameManager: ObservableObject {
     @Published var bufferedLevels: [DFALevel] = []
     let targetBufferSize = 2
     
-    private var recentPuzzles: [String] = []
+    /// Set to `true` only to run the preserved pre-Stage-6 `AIDFALevel` / `CloudLLMService` pipeline.
+    var useLegacyPuzzleGenerator: Bool = false
     
-    private let puzzleCategories = [
-        "Substring & Sequence Tracking: Must contain or not contain a specific pattern (e.g. contains 'aba', contains '101', contains 'abc', does NOT contain 'aa', does NOT contain '00')",
-        "Lexical & Symbol Ordering: Symbols must appear in a specific progression or order (e.g. all 'a's must precede all 'b's [^a*b*$], or no symbol 'c' can appear before 'a')",
-        "Alternating Patterns: Symbols must alternate strictly (e.g. alternating 'ab', alternating '01', no two consecutive identical symbols)",
-        "Boundary & Enclosure: Strings that start with symbol X and end with symbol Y (e.g. starts with 'a' and ends with 'b', starts and ends with the same symbol)",
-        "Parity & Modulo: The total count of a specific symbol modulo K has a remainder (e.g. count of 'a's is even, count of '1's is a multiple of 3, total length is divisible by 2)",
-        "Token / Identifier Syntax: Mimics programming language tokens (e.g. starts with a letter 'a' or 'b' followed by digits '0' or '1')"
-    ]
+    @Published var currentPuzzleSourceLabel: String = "On-Device Generator"
+    @Published var exactGraderCounterexample: (input: String, expectedAccepted: Bool, actualAccepted: Bool)? = nil
+    @Published var exactGraderError: String? = nil
+    @Published var exactGraderPassed = false
+    @Published var currentHint: String? = nil
+    @Published var isHintRevealed = false
+    
+    private var puzzleScheduler = PuzzleScheduler()
+    private var recentSignatures = RecentSignatureTracker(maxCount: 30)
+    private let foundationModelsSource = FoundationModelsPuzzleSource()
+    private let legacyGenerator = LegacyPuzzleGenerator()
+    private var prefetchTasks: [UUID: Task<Void, Never>] = [:]
     
     @Published var isLiveTesting = false
     @Published var currentLiveTestResult: (string: String, passed: Bool)? = nil
@@ -74,8 +82,12 @@ class GameManager: ObservableObject {
     ]
     
     private let campaignLevelsKey = "savedCampaignIndex"
+    private let recentSignaturesKey = "recentCanonicalSignatures"
     
     init() {
+        let savedSignatures = UserDefaults.standard.stringArray(forKey: recentSignaturesKey) ?? []
+        recentSignatures = RecentSignatureTracker(maxCount: 30, initialSignatures: savedSignatures)
+        
         let savedIndex = UserDefaults.standard.integer(forKey: campaignLevelsKey)
         let validIndex = (savedIndex >= 0 && savedIndex < campaignLevels.count) ? savedIndex : 0
         campaignIndex = validIndex
@@ -98,16 +110,27 @@ class GameManager: ObservableObject {
         
         switch newMode {
         case .campaign:
+            cancelPrefetchTasks()
             let savedIndex = UserDefaults.standard.integer(forKey: campaignLevelsKey)
             loadCampaignLevel(index: savedIndex)
         case .endlessAI:
+            foundationModelsSource.prewarm()
             Task {
                 await presentNextAILevel()
             }
         case .blankCanvas:
+            cancelPrefetchTasks()
             currentLevel = nil
             wasGeneratedByAI = false
         }
+    }
+    
+    func cancelPrefetchTasks() {
+        for task in prefetchTasks.values {
+            task.cancel()
+        }
+        prefetchTasks.removeAll()
+        activeReplenishTasks = 0
     }
     
     private var activeReplenishTasks = 0
@@ -119,17 +142,25 @@ class GameManager: ObservableObject {
             bufferedLevels.removeFirst()
             self.currentLevel = nextLevel
             self.wasGeneratedByAI = true
+            self.currentPuzzleSourceLabel = sourceLabel(for: nextLevel)
             self.isGeneratingAILevel = false
             print("✅ Displaying Level from buffer: \(nextLevel.title)")
         } else {
             isGeneratingAILevel = true
-            self.currentLevel = await generateSingleLevel()
+            let generated = await generateSingleLevel()
+            self.currentLevel = generated
             self.wasGeneratedByAI = true
+            self.currentPuzzleSourceLabel = sourceLabel(for: generated)
             isGeneratingAILevel = false
-            print("✅ Displaying Level generated on-the-fly: \(self.currentLevel!.title)")
+            print("✅ Displaying Level generated on-the-fly: \(generated.title)")
         }
         
         replenishBufferIfNeeded()
+    }
+    
+    private func sourceLabel(for level: DFALevel) -> String {
+        if useLegacyPuzzleGenerator { return "Legacy Pipeline" }
+        return level.flavorText != nil ? "Apple Intelligence" : "On-Device Generator"
     }
     
     func replenishBufferIfNeeded() {
@@ -138,202 +169,56 @@ class GameManager: ObservableObject {
         
         for _ in 0..<needed {
             activeReplenishTasks += 1
-            Task {
+            let taskID = UUID()
+            let task = Task { [weak self] in
+                guard let self else { return }
                 let level = await self.generateSingleLevel()
+                guard !Task.isCancelled else {
+                    await MainActor.run {
+                        self.prefetchTasks.removeValue(forKey: taskID)
+                        self.activeReplenishTasks = max(0, self.activeReplenishTasks - 1)
+                    }
+                    return
+                }
                 await MainActor.run {
                     self.bufferedLevels.append(level)
+                    self.prefetchTasks.removeValue(forKey: taskID)
                     self.activeReplenishTasks = max(0, self.activeReplenishTasks - 1)
                     print("📥 Buffered Level in background: \(level.title) (Queue size: \(self.bufferedLevels.count))")
                 }
             }
+            prefetchTasks[taskID] = task
         }
     }
     
-    private func generateSingleLevel() async -> DFALevel {
-        var draftTitle: String? = nil
-        var draftRule: String? = nil
-        var draftRegex: String? = nil
-        var draftPassing: [String] = []
-        var draftFailing: [String] = []
-
-        // Select alphabet profile and pattern category up front so Tier 1 and Tier 2 stay aligned
-        var activeAlphabet: [Character] = AlphabetProfile.profiles.randomElement()?.symbols ?? ["a", "b"]
-        let selectedCategory = puzzleCategories.randomElement()
-        let alphabetSymbols = activeAlphabet.map { String($0) }
-        let alphabetDisplay = "{ " + alphabetSymbols.joined(separator: ", ") + " }"
-        let alphabetCharClass = "[" + alphabetSymbols.joined() + "]"
-        let exclusionText = recentPuzzles.isEmpty ? "None" : recentPuzzles.map { "• \($0)" }.joined(separator: "\n")
-
-        #if canImport(FoundationModels)
-        if #available(iOS 26.0, *) {
-            if SystemLanguageModel.default.availability == .available {
-                do {
-                    let categoryText = selectedCategory ?? "Choose a creative regular-language pattern: substring containment, forbidden sequence, lexical ordering, alternation, or boundary matching."
-                    let session = LanguageModelSession {
-                        "You are an expert puzzle game designer and theoretical computer scientist creating Deterministic Finite Automaton (DFA) logic puzzles."
-                        "The DFA alphabet for this puzzle is strictly: \(alphabetDisplay). Every string and regex MUST use ONLY symbols from \(alphabetDisplay)."
-                        "PATTERN FOCUS: \(categoryText)"
-                        "AVOID REPETITION: Do NOT generate anything similar to these recent puzzles:\n\(exclusionText)"
-                        "The rule MUST define a REGULAR language solvable by a finite state machine."
-                        "DO NOT propose non-regular languages like equal symbol counts, palindromes, or a^n b^n / 0^n 1^n. Those are impossible for a DFA."
-                        "You MUST generate: 1) question title, 2) player-facing rule over \(alphabetDisplay), 3) standard anchored regexPattern (^...$) using symbols from \(alphabetCharClass), 4) step-by-step proof, 5) 3 unique passing strings matching regex, 6) 3 unique failing strings not matching regex."
-                    }
-                    
-                    let response = try await session.respond(
-                        to: "Generate a fresh, unambiguous DFA logic puzzle over \(alphabetDisplay) with an anchored regexPattern and candidate test cases.",
-                        generating: AIDFALevel.self
-                    )
-                    
-                    let aiLevel = response.content
-                    draftTitle = aiLevel.title
-                    draftRule = aiLevel.ruleDescription
-                    draftRegex = aiLevel.regexPattern
-                    draftPassing = aiLevel.passingStrings
-                    draftFailing = aiLevel.failingStrings
-                } catch {
-                    print("On-Device AI Draft Failed: \(error.localizedDescription)")
-                }
-            } else {
-                print("SystemLanguageModel not currently available on device.")
-            }
+    func generateSingleLevel() async -> DFALevel {
+        if useLegacyPuzzleGenerator {
+            return await legacyGenerator.generateLevel()
         }
-        #endif
-
-        // If on-device draft was obtained, check semantic guardrail for non-regular rules
-        if let rule = draftRule, !DFAPuzzleValidator.isPermissibleDFARule(rule: rule) {
-            print("Semantic guardrail caught non-regular rule: '\(rule)'. Discarding draft for regeneration...")
-            draftTitle = nil
-            draftRule = nil
-            draftRegex = nil
-            draftPassing = []
-            draftFailing = []
-        }
-
-        // Tier 2: If Cloud LLM Provider is configured, creatively generate or refine using the Cloud LLM
-        if CloudLLMService.shared.isConfigured {
-            do {
-                let cloudResult = try await CloudLLMService.shared.verifyAndGenerateTestCases(
-                    proposedTitle: draftTitle,
-                    proposedRule: draftRule,
-                    categoryHint: selectedCategory,
-                    alphabet: activeAlphabet,
-                    recentTitles: recentPuzzles
-                )
-                
-                if let returnedAlphabet = cloudResult.alphabet, !returnedAlphabet.isEmpty {
-                    let chars = returnedAlphabet.compactMap { $0.first }
-                    if !chars.isEmpty {
-                        activeAlphabet = chars
-                    }
-                }
-                
-                draftTitle = cloudResult.refinedTitle
-                draftRule = cloudResult.refinedRule
-                draftRegex = cloudResult.regexPattern
-                draftPassing = cloudResult.passingStrings
-                draftFailing = cloudResult.failingStrings
-            } catch {
-                print("Cloud LLM Verification Error: \(error.localizedDescription)")
-            }
-        }
-
-        // Final Tier: In-app deterministic validation & BFS synthesis
-        if let title = draftTitle, let rule = draftRule, let regex = draftRegex {
-            let (verifiedPassing, verifiedFailing, isValid) = DFAPuzzleValidator.validateAndSynthesize(
-                regexPattern: regex,
-                candidatePassing: draftPassing,
-                candidateFailing: draftFailing,
-                alphabet: activeAlphabet
-            )
-            
-            if isValid && !verifiedPassing.isEmpty && !verifiedFailing.isEmpty {
-                // Record in recent history to prevent repetition
-                self.recentPuzzles.append(title)
-                if self.recentPuzzles.count > 6 {
-                    self.recentPuzzles.removeFirst()
-                }
-                
-                return DFALevel(
-                    id: Int.random(in: 1000...9000),
-                    title: title,
-                    ruleDescription: rule,
-                    passingStrings: verifiedPassing,
-                    failingStrings: verifiedFailing,
-                    regexPattern: regex,
-                    alphabet: activeAlphabet
-                )
-            }
-        }
-
-        // Fallback if neither on-device nor cloud produced a valid verified level
-        return getFallbackAILevel()
-    }
-    
-    private func getFallbackAILevel() -> DFALevel {
-        let mockLevels = [
-            DFALevel(
-                id: 99,
-                title: "Pattern: Contains 'aba'",
-                ruleDescription: "Draw a DFA that accepts strings containing the substring 'aba'.",
-                passingStrings: ["aba", "aaba", "abab"],
-                failingStrings: ["ab", "ba", "bb"],
-                regexPattern: "^[ab]*aba[ab]*$",
-                alphabet: ["a", "b"]
-            ),
-            DFALevel(
-                id: 100,
-                title: "Order: Lexical (a*b*c*)",
-                ruleDescription: "Draw a DFA where all 'a's precede all 'b's, which precede all 'c's.",
-                passingStrings: ["abc", "aabbcc", "ac"],
-                failingStrings: ["ba", "cba", "bca"],
-                regexPattern: "^a*b*c*$",
-                alphabet: ["a", "b", "c"]
-            ),
-            DFALevel(
-                id: 101,
-                title: "Alternating: Strict 'ab'",
-                ruleDescription: "Draw a DFA that accepts strings of strictly alternating 'a' and 'b'.",
-                passingStrings: ["ab", "abab", "ababa"],
-                failingStrings: ["aa", "bb", "aab"],
-                regexPattern: "^(ab)*a?$|^(ba)*b?$",
-                alphabet: ["a", "b"]
-            ),
-            DFALevel(
-                id: 102,
-                title: "Ternary: Ends in '0'",
-                ruleDescription: "Draw a DFA that accepts ternary strings ending with '0'.",
-                passingStrings: ["0", "10", "20"],
-                failingStrings: ["1", "2", "12"],
-                regexPattern: "^[012]*0$",
-                alphabet: ["0", "1", "2"]
-            ),
-            DFALevel(
-                id: 103,
-                title: "Tokens: Identifier Prefix",
-                ruleDescription: "Draw a DFA that starts with a letter ('a' or 'b') followed by any symbols.",
-                passingStrings: ["a0", "b1", "a"],
-                failingStrings: ["0a", "1b", "0"],
-                regexPattern: "^[ab][ab01]*$",
-                alphabet: ["a", "b", "0", "1"]
-            ),
-            DFALevel(
-                id: 104,
-                title: "Parity: Even 1s",
-                ruleDescription: "Draw a DFA that accepts binary strings with an even number of 1s.",
-                passingStrings: ["11", "00", "0101"],
-                failingStrings: ["1", "111", "01"],
-                regexPattern: "^0*(10*10*)*$",
-                alphabet: ["0", "1"]
-            )
-        ]
         
-        return mockLevels.randomElement()!
+        let card = puzzleScheduler.nextCard()
+        let mode = puzzleScheduler.nextCombinationMode()
+        
+        let generated: GeneratedPuzzle?
+        if let aiPuzzle = await foundationModelsSource.generate(for: card, mode: mode, avoiding: recentSignatures) {
+            generated = aiPuzzle
+        } else {
+            generated = foundationModelsSource.proceduralSource.generate(for: card, mode: mode, avoiding: recentSignatures)
+        }
+        
+        if let puzzle = generated {
+            recentSignatures.record(puzzle.canonicalSignature)
+            UserDefaults.standard.set(recentSignatures.signatures, forKey: recentSignaturesKey)
+            return DFALevel(id: Int.random(in: 1000...9000), puzzle: puzzle)
+        }
+        
+        // Absolute safety net (should never be reached under normal conditions).
+        return await legacyGenerator.generateLevel()
     }
     
     func drawSolution(into vm: MachineViewModel) {
         guard let level = currentLevel else { return }
-        vm.nodes.removeAll()
-        vm.transitions.removeAll()
+        vm.clearCanvas()
         
         switch level.id {
         case 0:
@@ -389,14 +274,83 @@ class GameManager: ObservableObject {
                 Transition(fromNodeID: q1.id, toNodeID: q0.id, symbols: ["1"])
             ]
         }
+        vm.syncNodeCounter()
     }
     
     func resetTests() {
         testResults.removeAll()
+        exactGraderCounterexample = nil
+        exactGraderError = nil
+        exactGraderPassed = false
+        currentHint = nil
+        isHintRevealed = false
         if let level = currentLevel {
             for string in level.passingStrings + level.failingStrings {
                 testResults[string] = .pending
             }
+        }
+    }
+    
+    /// Runs the Exact Grader (equivalence check) for the active level against `nodes` + `transitions`.
+    /// Returns `true` if mathematically equivalent (or if no `referenceDFA` is attached).
+    @discardableResult
+    func runExactGrader(for level: DFALevel, nodes: [StateNode], transitions: [Transition]) -> Bool {
+        exactGraderCounterexample = nil
+        exactGraderError = nil
+        exactGraderPassed = false
+        currentHint = nil
+        isHintRevealed = false
+        
+        guard let refDFA = level.referenceDFA else {
+            exactGraderPassed = true
+            return true
+        }
+        
+        do {
+            let playerDFA = try ReferenceDFA.fromCanvas(
+                nodes: nodes,
+                transitions: transitions,
+                alphabet: level.alphabet
+            )
+            switch try playerDFA.checkEquivalence(with: refDFA) {
+            case .equivalent:
+                exactGraderPassed = true
+                return true
+            case .counterexample(let input, let expected, let actual):
+                exactGraderCounterexample = (input: input, expectedAccepted: expected, actualAccepted: actual)
+                return false
+            }
+        } catch let error as ReferenceDFAError {
+            exactGraderError = Self.formatDFAError(error)
+            return false
+        } catch {
+            exactGraderError = error.localizedDescription
+            return false
+        }
+    }
+    
+    /// Reveals the precomputed hint immediately if one was generated in the background.
+    func revealHint() {
+        guard currentHint != nil else { return }
+        isHintRevealed = true
+    }
+    
+    private nonisolated static func formatDFAError(_ error: ReferenceDFAError) -> String {
+        switch error {
+        case .missingStartState:
+            return "Add a Start State before evaluating."
+        case .multipleStartStates:
+            return "Only one Start State is allowed."
+        case .unknownTransitionTarget:
+            return "One or more transitions point to a deleted state."
+        case .missingTransition(let stateName, let symbol):
+            return "State '\(stateName)' is missing a transition for '\(symbol)'."
+        case .nonDeterministic(let stateName, let symbol):
+            return "State '\(stateName)' has multiple transitions for '\(symbol)'."
+        case .symbolNotInAlphabet(let symbol):
+            return "Symbol '\(symbol)' is not allowed in this puzzle's alphabet."
+        default:
+            return "Could not validate the DFA diagram."
         }
     }
     
@@ -426,6 +380,48 @@ class GameManager: ObservableObject {
         resetTests()
         isLiveTesting = true
         currentLiveTestResult = nil
+        
+        let nodesSnapshot = vm.nodes
+        let transitionsSnapshot = vm.transitions
+        let alphabetSnapshot = level.alphabet
+        let formalRule = level.ruleDescription
+        let fmSource = foundationModelsSource
+        
+        // Run Exact Grader (+ early on-device hint generation on mismatch) in parallel with the 6-string animation.
+        let exactGraderTask: Task<ParallelGraderOutcome, Never>? = level.referenceDFA.map { targetDFA in
+            Task.detached(priority: .userInitiated) {
+                do {
+                    let playerDFA = try ReferenceDFA.fromCanvas(
+                        nodes: nodesSnapshot,
+                        transitions: transitionsSnapshot,
+                        alphabet: alphabetSnapshot
+                    )
+                    switch try playerDFA.checkEquivalence(with: targetDFA) {
+                    case .equivalent:
+                        return .equivalent
+                    case .counterexample(let input, let expected, let actual):
+                        guard !Task.isCancelled else { return .cancelled }
+                        let hint = await fmSource.generateHint(
+                            formalRule: formalRule,
+                            counterexample: input,
+                            expectedAccepted: expected,
+                            actualAccepted: actual
+                        )
+                        return .counterexample(
+                            input: input,
+                            expectedAccepted: expected,
+                            actualAccepted: actual,
+                            hint: hint
+                        )
+                    }
+                } catch let error as ReferenceDFAError {
+                    return .error(GameManager.formatDFAError(error))
+                } catch {
+                    return .error(error.localizedDescription)
+                }
+            }
+        }
+        defer { exactGraderTask?.cancel() }
         
         for passing in level.passingStrings {
             vm.testString = passing
@@ -478,7 +474,43 @@ class GameManager: ObservableObject {
         try? await Task.sleep(nanoseconds: 500_000_000)
         isLiveTesting = false
         
-        let allPassed = !testResults.isEmpty && testResults.values.allSatisfy { $0 == .passed }
+        let samplesPassed = !testResults.isEmpty && testResults.values.allSatisfy { $0 == .passed }
+        var allPassed = samplesPassed
+        if samplesPassed {
+            if let exactGraderTask {
+                let outcome = await exactGraderTask.value
+                switch outcome {
+                case .equivalent:
+                    exactGraderCounterexample = nil
+                    exactGraderError = nil
+                    currentHint = nil
+                    isHintRevealed = false
+                    exactGraderPassed = true
+                    allPassed = true
+                case .counterexample(let input, let expected, let actual, let hint):
+                    exactGraderCounterexample = (input: input, expectedAccepted: expected, actualAccepted: actual)
+                    exactGraderError = nil
+                    currentHint = hint
+                    isHintRevealed = false
+                    exactGraderPassed = false
+                    allPassed = false
+                case .error(let message):
+                    exactGraderCounterexample = nil
+                    exactGraderError = message
+                    currentHint = nil
+                    isHintRevealed = false
+                    exactGraderPassed = false
+                    allPassed = false
+                case .cancelled:
+                    allPassed = runExactGrader(for: level, nodes: vm.nodes, transitions: vm.transitions)
+                }
+            } else {
+                exactGraderPassed = true
+            }
+        } else {
+            exactGraderPassed = false
+            exactGraderTask?.cancel()
+        }
         if allPassed {
             SolutionStorageManager.shared.saveOrUpdate(level: level, nodes: vm.nodes, transitions: vm.transitions)
         }
@@ -486,14 +518,19 @@ class GameManager: ObservableObject {
         return allPassed
     }
     
-    /// Loads a previously saved DFA solution onto the canvas and switches to that level
+    /// Loads a previously saved DFA solution onto the canvas and restores its mode
     func loadSavedSolution(_ solution: SavedDFASolution, into vm: MachineViewModel) {
+        let isCampaignLevel = solution.level.referenceDFA == nil && solution.level.id >= 0 && solution.level.id < campaignLevels.count
+        self.currentMode = isCampaignLevel ? .campaign : .endlessAI
+        self.wasGeneratedByAI = !isCampaignLevel
         self.currentLevel = solution.level
+        self.currentPuzzleSourceLabel = sourceLabel(for: solution.level)
         resetTests()
         
         vm.resetSimulation()
         vm.nodes = solution.nodes
         vm.transitions = solution.transitions
-        print("📂 Loaded saved solution '\(solution.level.title)' onto canvas")
+        vm.syncNodeCounter()
+        print("📂 Loaded saved solution '\(solution.level.title)' onto canvas (mode: \(currentMode.rawValue))")
     }
 }

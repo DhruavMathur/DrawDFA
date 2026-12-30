@@ -37,9 +37,11 @@ class SolutionStorageManager: ObservableObject {
     
     /// Saves a new solution or overwrites the existing one for the same level so only one copy is kept
     func saveOrUpdate(level: DFALevel, nodes: [StateNode], transitions: [Transition]) {
-        // Look for existing solution for this level
+        // Look for existing solution for this level (or identical canonical language)
         if let existingIndex = savedSolutions.firstIndex(where: {
-            $0.level.id == level.id || ($0.level.title == level.title && $0.level.ruleDescription == level.ruleDescription)
+            $0.level.id == level.id ||
+            ($0.level.canonicalSignature != nil && $0.level.canonicalSignature == level.canonicalSignature) ||
+            ($0.level.title == level.title && $0.level.ruleDescription == level.ruleDescription)
         }) {
             // Overwrite existing solution with latest diagram & timestamp
             savedSolutions[existingIndex].nodes = nodes
