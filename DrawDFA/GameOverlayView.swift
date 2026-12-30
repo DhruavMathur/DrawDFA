@@ -71,11 +71,11 @@ struct GameOverlayView: View {
                 VStack {
                     HStack {
                         
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: 6) {
                             Text(level.ruleDescription)
-                                .font(.headline)
+                                .font(.title2.weight(.semibold))
                             Text("Alphabet: Σ = { \(level.alphabet.map { String($0) }.joined(separator: ", ")) }")
-                                .font(.caption.monospaced().bold())
+                                .font(.headline.monospaced().bold())
                                 .foregroundColor(.blue)
                         }
                         .padding()

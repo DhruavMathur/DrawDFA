@@ -40,96 +40,149 @@ struct MainCanvasView: View {
             
             // MARK: - Top Dashboard
             VStack {
-                HStack {
+                HStack(spacing: 12) {
                     Button(action: {
                         dismiss()
                     }) {
                         Image(systemName: "chevron.left")
-                            .font(.headline)
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(Color.accentColor)
+                            .frame(width: 44, height: 44)
                     }
-                    .buttonStyle(.bordered)
-                    .tint(.blue)
+                    .buttonStyle(.plain)
+                    .glassEffect(.regular.interactive(), in: .circle)
+                    .accessibilityLabel("Back")
                     
                     Text("Draw DFA")
                         .font(.title2.bold())
+                    
                     Spacer()
                     
                     Button(action: {
                         showingSavedSolutionsSheet = true
                     }) {
                         Image(systemName: "bookmark")
-                            .font(.title2)
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(Color.accentColor)
+                            .frame(width: 44, height: 44)
                     }
-                    .padding(.trailing, 5)
+                    .buttonStyle(.plain)
+                    .glassEffect(.regular.interactive(), in: .circle)
+                    .accessibilityLabel("Saved Solutions")
                     
                     Button(action: {
                         showingInfoSheet = true
                     }) {
                         Image(systemName: "info.circle")
-                            .font(.title2)
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(Color.accentColor)
+                            .frame(width: 44, height: 44)
                     }
-                    .padding(.trailing, 5)
+                    .buttonStyle(.plain)
+                    .glassEffect(.regular.interactive(), in: .circle)
+                    .accessibilityLabel("Help & Info")
                     
-                    Toggle(isOn: $isDrawModeEnabled) {
-                        Image(systemName: "pencil.and.outline")
-                        Text("Draw Mode")
+                    Button(action: {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            isDrawModeEnabled.toggle()
+                        }
+                    }) {
+                        Label("Draw Mode", systemImage: "pencil.and.outline")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(isDrawModeEnabled ? .white : .orange)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 11)
                     }
-                    .toggleStyle(.button)
-                    .tint(.orange)
-                    .padding(.trailing, 10)
+                    .buttonStyle(.plain)
+                    .glassEffect(
+                        isDrawModeEnabled ? .regular.tint(.orange).interactive() : .regular.interactive(),
+                        in: .capsule
+                    )
+                    .accessibilityLabel("Draw Mode")
+                    .accessibilityValue(isDrawModeEnabled ? "On" : "Off")
+                    .help("Toggle Draw Mode for connecting transitions")
                     
-                    Button("Load Demo: Ends in '01'") {
+                    Button(action: {
                         vm.loadDemo()
+                    }) {
+                        Text("Load Demo: Ends in '01'")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 11)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.indigo)
+                    .buttonStyle(.plain)
+                    .glassEffect(.regular.tint(.indigo).interactive(), in: .capsule)
                 }
-                .padding()
-                .background(.ultraThinMaterial)
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
                 
                 Spacer()
                 
-                // MARK: - Bottom Controls
-                HStack(spacing: 15) {
-                    Toggle(isOn: $vm.enforceStrictDFA) {
-                        Image(systemName: "checkmark.seal.fill")
-                        Text("Strict DFA")
+                // MARK: - Bottom Controls (Option 1: Individual Floating Liquid Glass Controls)
+                HStack(spacing: 14) {
+                    Button(action: {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            vm.enforceStrictDFA.toggle()
+                        }
+                        if vm.enforceStrictDFA {
+                            vm.showToast("Strict DFA On — Run checks all transitions & symbols.", color: .orange)
+                        } else {
+                            vm.showToast("Strict DFA Off — allows running partial DFAs.", color: Color(white: 0.25))
+                        }
+                    }) {
+                        Image(systemName: vm.enforceStrictDFA ? "checkmark.seal.fill" : "checkmark.seal")
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(vm.enforceStrictDFA ? .white : .orange)
+                            .frame(width: 52, height: 52)
                     }
-                    .toggleStyle(.button)
-                    .tint(.orange)
-                    .padding(.trailing, 10)
+                    .buttonStyle(.plain)
+                    .glassEffect(
+                        vm.enforceStrictDFA ? .regular.tint(.orange).interactive() : .regular.interactive(),
+                        in: .circle
+                    )
+                    .accessibilityLabel("Strict DFA Mode")
+                    .accessibilityValue(vm.enforceStrictDFA ? "On" : "Off")
+                    .help("Toggle Strict DFA validation before Run")
                     
-                    TextField("Enter string (leave blank for ε)", text: $vm.testString)
-                        .textFieldStyle(.roundedBorder)
+                    TextField("Test string (blank = ε)", text: $vm.testString)
+                        .textFieldStyle(.plain)
+                        .font(.title3)
                         .keyboardType(.asciiCapable)
                         .autocorrectionDisabled(true)
                         .textInputAutocapitalization(.never)
-                        .frame(maxWidth: 350)
-                        
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 14)
+                        .frame(maxWidth: 360)
+                        .glassEffect(.regular.interactive(), in: .capsule)
+                    
+                    let isRunning = vm.simulationStatus == .running
                     Button(action: {
-                        Task {
-                            await vm.playSimulation()
+                        if isRunning {
+                            vm.resetSimulation()
+                        } else {
+                            Task {
+                                await vm.playSimulation()
+                            }
                         }
                     }) {
-                        Image(systemName: "play.fill")
-                        Text("Play Simulation")
+                        Label(
+                            isRunning ? "Stop" : "Run",
+                            systemImage: isRunning ? "stop.fill" : "play.fill"
+                        )
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 14)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.green)
-                    .disabled(vm.simulationStatus == .running)
+                    .buttonStyle(.plain)
+                    .glassEffect(.regular.tint(isRunning ? .red : .green).interactive(), in: .capsule)
+                    .animation(.easeInOut(duration: 0.2), value: isRunning)
                     
-                    Button(action: {
-                        vm.resetSimulation()
-                    }) {
-                        Image(systemName: "stop.fill")
-                    }
-                    .buttonStyle(.bordered)
-                    .tint(.red)
+                    Spacer()
                 }
-                .font(.title3)
-                .controlSize(.large)
-                .padding()
-                .background(.ultraThinMaterial)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 16)
             }
         }
         .alert("Add Transition", isPresented: $showingSymbolAlert) {
@@ -232,7 +285,7 @@ struct MainCanvasView: View {
                         .font(.headline)
                         .foregroundColor(.white)
                         .padding()
-                        .background(Color.red.opacity(0.9))
+                        .background(vm.toastColor.opacity(0.92))
                         .clipShape(Capsule())
                         .shadow(radius: 10)
                         .padding(.bottom, 120)
@@ -285,6 +338,14 @@ struct HelpInstructionsView: View {
                         icon: "tag.fill",
                         title: "Edit or Delete a Transition",
                         desc: "Long-press the symbol label badge (the text box on the transition arrow). For a single symbol, tap Delete Transition. For multiple symbols, choose Edit / Remove Symbols… to remove individual symbols in a sheet (removing the last symbol deletes the transition and closes the sheet), or Delete All Symbols."
+                    )
+                }
+                
+                Section(header: Text("Simulation")) {
+                    InstructionRow(
+                        icon: "checkmark.seal.fill",
+                        title: "Strict DFA Mode",
+                        desc: "Toggle the seal icon in the bottom bar. When ON, Run checks that every state has transitions for every symbol in the alphabet and no invalid symbols before simulating. When OFF, you can run partial DFAs while building. Grading via Evaluate always enforces strict DFA rules."
                     )
                 }
             }
