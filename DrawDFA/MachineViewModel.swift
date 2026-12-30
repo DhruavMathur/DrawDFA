@@ -14,9 +14,11 @@ class MachineViewModel: ObservableObject {
     
     @Published var enforceStrictDFA: Bool = false
     @Published var toastMessage: String? = nil
-    
+    @Published var toastColor: Color = .red
     
     private var nodeCounter = 0
+    private var autoResetTask: Task<Void, Never>?
+    private var toastDismissTask: Task<Void, Never>?
     
     
     @Published var drawStartNodeID: UUID?
@@ -165,11 +167,32 @@ class MachineViewModel: ObservableObject {
     }
     
     func resetSimulation() {
+        autoResetTask?.cancel()
+        autoResetTask = nil
+        toastDismissTask?.cancel()
+        toastDismissTask = nil
         simulationStatus = .idle
         currentActiveNodeID = nil
         currentActiveTransitionID = nil
         remainingInputString = ""
         toastMessage = nil
+    }
+    
+    func showToast(_ message: String, color: Color = .red, duration: Double = 2.5) {
+        toastDismissTask?.cancel()
+        withAnimation(.easeInOut(duration: 0.2)) {
+            self.toastColor = color
+            self.toastMessage = message
+        }
+        toastDismissTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
+            guard !Task.isCancelled, let self else { return }
+            if self.toastMessage == message {
+                withAnimation(.easeOut(duration: 0.25)) {
+                    self.toastMessage = nil
+                }
+            }
+        }
     }
     
     func validateDFAMachine(alphabet: [Character]? = nil) -> Bool {
@@ -183,18 +206,7 @@ class MachineViewModel: ObservableObject {
                 if let invalidSymbol = transition.symbols.first(where: { !alphabetSet.contains($0) }) {
                     let allowedStr = activeAlphabet.map { String($0) }.joined(separator: ", ")
                     let message = "Invalid DFA: State '\(node.name)' uses symbol '\(invalidSymbol)', which is not in { \(allowedStr) }."
-                    self.toastMessage = message
-                    
-                    Task {
-                        try? await Task.sleep(nanoseconds: 4_000_000_000)
-                        await MainActor.run {
-                            if self.toastMessage == message {
-                                withAnimation {
-                                    self.toastMessage = nil
-                                }
-                            }
-                        }
-                    }
+                    showToast(message, color: .red, duration: 4.0)
                     return false
                 }
             }
@@ -210,18 +222,7 @@ class MachineViewModel: ObservableObject {
             if !missingSymbols.isEmpty {
                 let symbolStr = missingSymbols.map { "'\($0)'" }.joined(separator: ", ")
                 let message = "Invalid DFA: State '\(node.name)' is missing a transition for \(symbolStr)."
-                self.toastMessage = message
-                
-                Task {
-                    try? await Task.sleep(nanoseconds: 4_000_000_000)
-                    await MainActor.run {
-                        if self.toastMessage == message {
-                            withAnimation {
-                                self.toastMessage = nil
-                            }
-                        }
-                    }
-                }
+                showToast(message, color: .red, duration: 4.0)
                 return false
             }
         }
@@ -276,7 +277,15 @@ class MachineViewModel: ObservableObject {
         if simulationStatus == .running {
             withAnimation(.spring()) {
                 simulationStatus = result.status
-                self.currentActiveTransitionID = nil 
+                self.currentActiveTransitionID = nil
+            }
+            autoResetTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: 2_500_000_000)
+                guard !Task.isCancelled, let self else { return }
+                guard self.simulationStatus != .running && self.simulationStatus != .idle else { return }
+                withAnimation(.easeOut(duration: 0.4)) {
+                    self.resetSimulation()
+                }
             }
         }
     }
