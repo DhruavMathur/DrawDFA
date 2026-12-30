@@ -3,14 +3,24 @@ import SwiftUI
 struct MainCanvasView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var vm: MachineViewModel
+    @ObservedObject private var gameManager = GameManager.shared
     @State private var showingSymbolAlert = false
     @State private var pendingTransitionStart: UUID?
     @State private var pendingTransitionEnd: UUID?
-    @State private var transitionSymbolParam: String = "0"
+    @State private var transitionSymbolParam: String = ""
     
     
     @State private var isDrawModeEnabled = false
     @State private var showingInfoSheet = false
+    @State private var showingSavedSolutionsSheet = false
+    @State private var editingTransition: EditingTransitionRef? = nil
+    
+    var onLoadSavedSolution: ((SavedDFASolution) -> Void)? = nil
+    
+    init(vm: MachineViewModel, onLoadSavedSolution: ((SavedDFASolution) -> Void)? = nil) {
+        self.vm = vm
+        self.onLoadSavedSolution = onLoadSavedSolution
+    }
     
     var body: some View {
         ZStack {
@@ -45,6 +55,14 @@ struct MainCanvasView: View {
                     Spacer()
                     
                     Button(action: {
+                        showingSavedSolutionsSheet = true
+                    }) {
+                        Image(systemName: "bookmark")
+                            .font(.title2)
+                    }
+                    .padding(.trailing, 5)
+                    
+                    Button(action: {
                         showingInfoSheet = true
                     }) {
                         Image(systemName: "info.circle")
@@ -73,9 +91,19 @@ struct MainCanvasView: View {
                 
                 // MARK: - Bottom Controls
                 HStack(spacing: 15) {
-                    TextField("Enter binary string (e.g., 1011)", text: $vm.testString)
+                    Toggle(isOn: $vm.enforceStrictDFA) {
+                        Image(systemName: "checkmark.seal.fill")
+                        Text("Strict DFA")
+                    }
+                    .toggleStyle(.button)
+                    .tint(.orange)
+                    .padding(.trailing, 10)
+                    
+                    TextField("Enter string (leave blank for ε)", text: $vm.testString)
                         .textFieldStyle(.roundedBorder)
-                        .keyboardType(.numberPad)
+                        .keyboardType(.asciiCapable)
+                        .autocorrectionDisabled(true)
+                        .textInputAutocapitalization(.never)
                         .frame(maxWidth: 350)
                         
                     Button(action: {
@@ -88,7 +116,7 @@ struct MainCanvasView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(.green)
-                    .disabled(vm.simulationStatus == .running || vm.testString.isEmpty)
+                    .disabled(vm.simulationStatus == .running)
                     
                     Button(action: {
                         vm.resetSimulation()
@@ -105,8 +133,11 @@ struct MainCanvasView: View {
             }
         }
         .alert("Add Transition", isPresented: $showingSymbolAlert) {
-            TextField("Symbols (e.g. 0, 1)", text: $transitionSymbolParam)
-                .keyboardType(.default)
+            let alphabetPrompt = (gameManager.currentLevel?.alphabet ?? ["0", "1"]).map { String($0) }.joined(separator: ", ")
+            TextField("Symbols (e.g. \(alphabetPrompt))", text: $transitionSymbolParam)
+                .keyboardType(.asciiCapable)
+                .autocorrectionDisabled(true)
+                .textInputAutocapitalization(.never)
             Button("Add") {
                 if let start = pendingTransitionStart, let end = pendingTransitionEnd {
                     let chars: [Character] = transitionSymbolParam.replacingOccurrences(of: " ", with: "").replacingOccurrences(of: ",", with: "").map { $0 }
@@ -118,16 +149,25 @@ struct MainCanvasView: View {
                 }
                 pendingTransitionStart = nil
                 pendingTransitionEnd = nil
+                transitionSymbolParam = ""
             }
             Button("Cancel", role: .cancel) {
                 pendingTransitionStart = nil
                 pendingTransitionEnd = nil
+                transitionSymbolParam = ""
             }
         } message: {
-            Text("Enter the input symbol for this path.")
+            let alphabetPrompt = (gameManager.currentLevel?.alphabet ?? ["0", "1"]).map { String($0) }.joined(separator: ", ")
+            Text("Enter the input symbol(s) for this path (Allowed: \(alphabetPrompt)).")
         }
         .sheet(isPresented: $showingInfoSheet) {
             HelpInstructionsView()
+        }
+        .sheet(isPresented: $showingSavedSolutionsSheet) {
+            SavedSolutionsView(onLoadSolution: onLoadSavedSolution)
+        }
+        .sheet(item: $editingTransition) { ref in
+            TransitionSymbolsSheet(transitionID: ref.id, vm: vm)
         }
     }
     
@@ -137,7 +177,9 @@ struct MainCanvasView: View {
         ZStack {
             
             ForEach(vm.transitions) { transition in
-                TransitionEdgeView(transition: transition, vm: vm)
+                TransitionEdgeView(transition: transition, vm: vm) { id in
+                    editingTransition = EditingTransitionRef(id: id)
+                }
             }
             
             
@@ -164,24 +206,37 @@ struct MainCanvasView: View {
             
             if vm.simulationStatus == .running {
                 VStack {
+                    Spacer()
                     Text("Reading: \(vm.remainingInputString)")
                         .font(.headline)
                         .padding()
                         .background(.ultraThinMaterial)
                         .clipShape(Capsule())
-                        .padding(.top, 160)
-                    Spacer()
+                        .padding(.bottom, 120)
                 }
             } else if case .failure(let reason) = vm.simulationStatus {
                 VStack {
+                    Spacer()
                     Text("Crashed: \(reason)")
                         .font(.headline)
                         .foregroundColor(.white)
                         .padding()
                         .background(Color.red.opacity(0.8))
                         .clipShape(Capsule())
-                        .padding(.top, 160)
+                        .padding(.bottom, 120)
+                }
+            } else if let toast = vm.toastMessage {
+                VStack {
                     Spacer()
+                    Text(toast)
+                        .font(.headline)
+                        .foregroundColor(.white)
+                        .padding()
+                        .background(Color.red.opacity(0.9))
+                        .clipShape(Capsule())
+                        .shadow(radius: 10)
+                        .padding(.bottom, 120)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
         }
@@ -221,7 +276,16 @@ struct HelpInstructionsView: View {
                 }
                 
                 Section(header: Text("Editing")) {
-                    InstructionRow(icon: "contextualmenu.and.cursorarrow", title: "Delete Elements", desc: "Long-press any Node or Transition arrow to open the Context Menu and delete it.")
+                    InstructionRow(
+                        icon: "circle.dashed",
+                        title: "Edit or Delete a State",
+                        desc: "Long-press any state node to open its context menu, where you can Delete Node, toggle Make Accepting / Make Normal, or Set as Start State."
+                    )
+                    InstructionRow(
+                        icon: "tag.fill",
+                        title: "Edit or Delete a Transition",
+                        desc: "Long-press the symbol label badge (the text box on the transition arrow). For a single symbol, tap Delete Transition. For multiple symbols, choose Edit / Remove Symbols… to remove individual symbols in a sheet (removing the last symbol deletes the transition and closes the sheet), or Delete All Symbols."
+                    )
                 }
             }
             .navigationTitle("How to Play")
@@ -369,9 +433,14 @@ struct StateNodeView: View {
 }
 
 // MARK: - TransitionEdge View
+struct EditingTransitionRef: Identifiable {
+    let id: UUID
+}
+
 struct TransitionEdgeView: View {
     let transition: Transition
     @ObservedObject var vm: MachineViewModel
+    var onEditSymbols: (UUID) -> Void = { _ in }
     
     var isActiveGroup: Bool {
         vm.currentActiveTransitionID == transition.id
@@ -500,6 +569,9 @@ struct TransitionEdgeView: View {
                         .foregroundColor(.white)
                         .clipShape(Capsule())
                         .overlay(Capsule().stroke(Color.white, lineWidth: 1))
+                        .padding(6)
+                        .contentShape(Capsule())
+                        .contextMenu { transitionContextMenu }
                         .position(labelPos)
                     
                 } else {
@@ -556,19 +628,117 @@ struct TransitionEdgeView: View {
                             .foregroundColor(.white)
                             .clipShape(Capsule())
                             .overlay(Capsule().stroke(Color.white, lineWidth: 1))
+                            .padding(6)
+                            .contentShape(Capsule())
+                            .contextMenu { transitionContextMenu }
                             .position(labelPos)
                     }
                 }
             }
-            .contentShape(Rectangle())
-            .contextMenu {
-                Button("Delete Transition(s)", role: .destructive) {
-                    withAnimation {
-                        vm.deleteTransition(id: transition.id)
+        )
+    }
+    
+    @ViewBuilder
+    private var transitionContextMenu: some View {
+        if transition.symbols.count > 1 {
+            Button {
+                onEditSymbols(transition.id)
+            } label: {
+                Label("Edit / Remove Symbols…", systemImage: "slider.horizontal.3")
+            }
+            Button(role: .destructive) {
+                withAnimation {
+                    vm.deleteTransition(id: transition.id)
+                }
+            } label: {
+                Label("Delete All Symbols", systemImage: "trash")
+            }
+        } else {
+            Button(role: .destructive) {
+                withAnimation {
+                    vm.deleteTransition(id: transition.id)
+                }
+            } label: {
+                Label("Delete Transition", systemImage: "trash")
+            }
+        }
+    }
+}
+
+struct TransitionSymbolsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let transitionID: UUID
+    @ObservedObject var vm: MachineViewModel
+    
+    private var transition: Transition? {
+        vm.transitions.first(where: { $0.id == transitionID })
+    }
+    
+    private var routeTitle: String {
+        guard let t = transition else { return "Transition" }
+        let fromName = vm.nodes.first(where: { $0.id == t.fromNodeID })?.name ?? "?"
+        let toName = vm.nodes.first(where: { $0.id == t.toNodeID })?.name ?? "?"
+        return "\(fromName) → \(toName)"
+    }
+    
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let t = transition {
+                    List {
+                        Section("Symbols on \(routeTitle)") {
+                            ForEach(t.symbols, id: \.self) { symbol in
+                                HStack {
+                                    Text("'\(String(symbol))'")
+                                        .font(.title3.monospaced().bold())
+                                    Spacer()
+                                    Button(role: .destructive) {
+                                        withAnimation {
+                                            vm.removeSymbol(symbol, from: transitionID)
+                                            if vm.transitions.first(where: { $0.id == transitionID }) == nil {
+                                                dismiss()
+                                            }
+                                        }
+                                    } label: {
+                                        Image(systemName: "trash.fill")
+                                            .foregroundColor(.red)
+                                    }
+                                    .buttonStyle(.borderless)
+                                }
+                                .padding(.vertical, 4)
+                            }
+                        }
+                        
+                        Section {
+                            Button(role: .destructive) {
+                                withAnimation {
+                                    vm.deleteTransition(id: transitionID)
+                                    dismiss()
+                                }
+                            } label: {
+                                HStack {
+                                    Spacer()
+                                    Label("Delete Entire Transition", systemImage: "trash")
+                                        .font(.body.bold())
+                                    Spacer()
+                                }
+                            }
+                        }
                     }
+                } else {
+                    Color.clear.onAppear { dismiss() }
                 }
             }
-        )
+            .navigationTitle("Edit Transition")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 }
 

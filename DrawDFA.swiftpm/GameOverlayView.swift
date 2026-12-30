@@ -1,12 +1,13 @@
 import SwiftUI
 
 struct GameOverlayView: View {
-    @StateObject private var gameManager: GameManager
+    @ObservedObject private var gameManager: GameManager
     @StateObject private var vm = MachineViewModel() 
     @State private var isOverlayExpanded: Bool
+    var initialSavedSolution: SavedDFASolution? = nil
     
-    init(initialMode: GameMode = .campaign) {
-        let manager = GameManager()
+    init(initialMode: GameMode = .campaign, savedSolutionToLoad: SavedDFASolution? = nil) {
+        let manager = GameManager.shared
         manager.currentMode = initialMode
         
         switch initialMode {
@@ -16,7 +17,8 @@ struct GameOverlayView: View {
             _isOverlayExpanded = State(initialValue: true)
         }
         
-        _gameManager = StateObject(wrappedValue: manager)
+        self.gameManager = manager
+        self.initialSavedSolution = savedSolutionToLoad
     }
     
     
@@ -26,21 +28,32 @@ struct GameOverlayView: View {
     }
     
     private var allTestsPassed: Bool {
-        return allTestsEvaluated && gameManager.testResults.values.allSatisfy { $0 == .passed }
+        return allTestsEvaluated
+            && gameManager.testResults.values.allSatisfy { $0 == .passed }
+            && gameManager.exactGraderPassed
+            && gameManager.exactGraderCounterexample == nil
+            && gameManager.exactGraderError == nil
     }
     
     var body: some View {
         ZStack {
             
-            MainCanvasView(vm: vm)
+            MainCanvasView(vm: vm, onLoadSavedSolution: { solution in
+                gameManager.loadSavedSolution(solution, into: vm)
+                withAnimation(.spring()) {
+                    isOverlayExpanded = true
+                }
+            })
                 .zIndex(0)
             
             
             if let liveResult = gameManager.currentLiveTestResult {
                 VStack {
+                    Spacer()
+                    
                     HStack {
                         Image(systemName: liveResult.passed ? "checkmark.circle.fill" : "xmark.circle.fill")
-                        Text("\(liveResult.string) - \(liveResult.passed ? "Passed" : "Failed")")
+                        Text("\(liveResult.string.isEmpty ? "ε (Empty)" : liveResult.string) - \(liveResult.passed ? "Passed" : "Failed")")
                     }
                     .font(.title2.bold())
                     .padding()
@@ -48,10 +61,8 @@ struct GameOverlayView: View {
                     .foregroundColor(.white)
                     .clipShape(Capsule())
                     .shadow(radius: 10)
-                    .padding(.top, 220)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                    
-                    Spacer()
+                    .padding(.bottom, 190)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
                 .zIndex(2)
             }
@@ -60,12 +71,17 @@ struct GameOverlayView: View {
                 VStack {
                     HStack {
                         
-                        Text(level.ruleDescription)
-                            .font(.headline)
-                            .padding()
-                            .background(Color(UIColor.systemBackground).opacity(0.9))
-                            .clipShape(RoundedRectangle(cornerRadius: 15))
-                            .shadow(radius: 5)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(level.ruleDescription)
+                                .font(.headline)
+                            Text("Alphabet: Σ = { \(level.alphabet.map { String($0) }.joined(separator: ", ")) }")
+                                .font(.caption.monospaced().bold())
+                                .foregroundColor(.blue)
+                        }
+                        .padding()
+                        .background(Color(UIColor.systemBackground).opacity(0.9))
+                        .clipShape(RoundedRectangle(cornerRadius: 15))
+                        .shadow(radius: 5)
                         
                         Spacer()
                         
@@ -91,21 +107,25 @@ struct GameOverlayView: View {
                         
                         
                         if gameManager.currentMode == .endlessAI {
+
                             Button(action: {
                                 Task {
-                                    vm.resetSimulation()
-                                    vm.nodes.removeAll()
-                                    vm.transitions.removeAll()
-                                    await gameManager.generateNextAILevel()
+                                    withAnimation {
+                                        vm.clearCanvas()
+                                    }
+                                    await gameManager.presentNextAILevel()
+                                    withAnimation(.spring()) {
+                                        isOverlayExpanded = true
+                                    }
                                 }
                             }) {
                                 HStack {
-                                    Image(systemName: "forward.end.fill")
-                                    Text("Skip Question")
+                                    Image(systemName: allTestsPassed ? "arrow.right.circle.fill" : "forward.end.fill")
+                                    Text(allTestsPassed ? "Next Level" : "Skip Question")
                                 }
                                 .font(.headline)
                                 .padding()
-                                .background(Color.purple)
+                                .background(allTestsPassed ? Color.green : Color.purple)
                                 .foregroundColor(.white)
                                 .clipShape(Capsule())
                                 .shadow(radius: 5)
@@ -164,20 +184,109 @@ struct GameOverlayView: View {
                         }
                     }
                     
+                    if let flavor = level.flavorText, !flavor.isEmpty {
+                        Text(flavor)
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.top, 2)
+                    }
+                    
                     Text(level.ruleDescription)
                         .font(.headline)
                         .multilineTextAlignment(.center)
-                        .padding(.vertical, 10)
+                        .padding(.vertical, 6)
+                        
+                    HStack(spacing: 10) {
+                        HStack(spacing: 6) {
+                            Text("Alphabet:")
+                                .font(.caption.bold())
+                                .foregroundColor(.secondary)
+                            Text("Σ = { \(level.alphabet.map { String($0) }.joined(separator: ", ")) }")
+                                .font(.caption.monospaced().bold())
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 4)
+                                .background(Color.blue.opacity(0.12))
+                                .foregroundColor(.blue)
+                                .clipShape(Capsule())
+                        }
+                        
+                        if let difficulty = level.difficulty {
+                            let stateCount = level.referenceDFA?.stateCount
+                            let diffLabel = stateCount.map { "\(difficulty.rawValue.capitalized) · \($0) states" } ?? difficulty.rawValue.capitalized
+                            Text(diffLabel)
+                                .font(.caption.bold())
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 4)
+                                .background(difficulty == .easy ? Color.green.opacity(0.15) : (difficulty == .medium ? Color.orange.opacity(0.15) : Color.red.opacity(0.15)))
+                                .foregroundColor(difficulty == .easy ? .green : (difficulty == .medium ? .orange : .red))
+                                .clipShape(Capsule())
+                        }
+                    }
+                    .padding(.bottom, 4)
                         
                     if gameManager.currentMode == .endlessAI {
-                        HStack {
-                            Image(systemName: "wand.and.stars")
-                            Text(gameManager.wasGeneratedByAI ? "Generated by Apple Intelligence" : "Fallback Mock Generator")
+                        HStack(spacing: 8) {
+                            Image(systemName: gameManager.useLegacyPuzzleGenerator ? "clock.arrow.circlepath" : "wand.and.stars")
+                            Text(gameManager.useLegacyPuzzleGenerator ? "Legacy Pipeline" : gameManager.currentPuzzleSourceLabel)
                         }
                         .font(.caption.bold())
-                        .foregroundColor(gameManager.wasGeneratedByAI ? .purple : .orange)
+                        .foregroundColor(gameManager.useLegacyPuzzleGenerator ? .orange : (level.flavorText != nil ? .purple : .teal))
                         .padding(.top, -10)
                         .padding(.bottom, 5)
+                    }
+                    
+                    if let ce = gameManager.exactGraderCounterexample {
+                        VStack(spacing: 8) {
+                            let shown = ce.input.isEmpty ? "ε (empty string)" : "'\(ce.input)'"
+                            let expected = ce.expectedAccepted ? "ACCEPT" : "REJECT"
+                            let actual = ce.actualAccepted ? "ACCEPT" : "REJECT"
+                            HStack(spacing: 6) {
+                                Image(systemName: "exclamationmark.triangle.fill")
+                                    .foregroundColor(.orange)
+                                Text("Almost! Failed on \(shown)")
+                                    .font(.subheadline.bold())
+                            }
+                            Text("Expected \(expected), your machine did \(actual).")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                            
+                            if gameManager.isHintRevealed, let hint = gameManager.currentHint {
+                                Text(hint)
+                                    .font(.caption.italic())
+                                    .multilineTextAlignment(.center)
+                                    .padding(.top, 2)
+                            } else if gameManager.currentHint != nil {
+                                Button(action: {
+                                    withAnimation(.easeInOut(duration: 0.2)) {
+                                        gameManager.revealHint()
+                                    }
+                                }) {
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "lightbulb.fill")
+                                        Text("Get Hint")
+                                    }
+                                    .font(.caption.bold())
+                                }
+                                .buttonStyle(.bordered)
+                                .tint(.purple)
+                            }
+                        }
+                        .padding(10)
+                        .frame(maxWidth: .infinity)
+                        .background(Color.orange.opacity(0.12))
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                    } else if let graderError = gameManager.exactGraderError {
+                        HStack(spacing: 6) {
+                            Image(systemName: "exclamationmark.circle.fill")
+                                .foregroundColor(.red)
+                            Text(graderError)
+                                .font(.caption.bold())
+                        }
+                        .padding(10)
+                        .frame(maxWidth: .infinity)
+                        .background(Color.red.opacity(0.12))
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
                     }
                     
                     Divider()
@@ -222,35 +331,80 @@ struct GameOverlayView: View {
                         }
                         .disabled(true)
                     } else if allTestsPassed {
-                        Button(action: {
-                            withAnimation {
-                                if gameManager.currentMode == .campaign {
-                                    gameManager.loadCampaignLevel(index: gameManager.campaignIndex + 1)
-                                } else {
-                                    Task {
-                                        await gameManager.generateNextAILevel()
+                        HStack(spacing: 15) {
+                            Button(action: {
+                                guard vm.validateDFAMachine() else {
+                                    withAnimation { isOverlayExpanded = false }
+                                    return
+                                }
+                                
+                                withAnimation {
+                                    isOverlayExpanded = false
+                                }
+                                
+                                Task {
+                                    let _ = await gameManager.runTestsSequentially(vm: vm)
+                                    try? await Task.sleep(nanoseconds: 800_000_000)
+                                    await MainActor.run {
+                                        withAnimation(.spring()) {
+                                            isOverlayExpanded = true
+                                        }
                                     }
                                 }
-                                vm.resetSimulation()
-                                vm.nodes.removeAll()
-                                vm.transitions.removeAll()
-                                gameManager.resetTests()
-                                isOverlayExpanded = false
+                            }) {
+                                HStack {
+                                    Image(systemName: "arrow.clockwise.circle.fill")
+                                    Text("Evaluate Again")
+                                }
+                                .font(.title3.bold())
+                                .frame(maxWidth: .infinity)
+                                .padding()
+                                .background(Color.blue)
+                                .foregroundColor(.white)
+                                .clipShape(RoundedRectangle(cornerRadius: 15))
                             }
-                        }) {
-                            HStack {
-                                Image(systemName: "arrow.right.circle.fill")
-                                Text("Next Level")
+                            
+                            Button(action: {
+                                if gameManager.currentMode == .campaign {
+                                    withAnimation {
+                                        gameManager.loadCampaignLevel(index: gameManager.campaignIndex + 1)
+                                        vm.clearCanvas()
+                                        gameManager.resetTests()
+                                        isOverlayExpanded = true
+                                    }
+                                } else {
+                                    Task {
+                                        withAnimation {
+                                            vm.clearCanvas()
+                                            gameManager.resetTests()
+                                            isOverlayExpanded = false
+                                        }
+                                        await gameManager.presentNextAILevel()
+                                        withAnimation(.spring()) {
+                                            isOverlayExpanded = true
+                                        }
+                                    }
+                                }
+                            }) {
+                                HStack {
+                                    Image(systemName: "arrow.right.circle.fill")
+                                    Text("Next Level")
+                                }
+                                .font(.title3.bold())
+                                .frame(maxWidth: .infinity)
+                                .padding()
+                                .background(Color.green)
+                                .foregroundColor(.white)
+                                .clipShape(RoundedRectangle(cornerRadius: 15))
                             }
-                            .font(.title3.bold())
-                            .frame(maxWidth: .infinity)
-                            .padding()
-                            .background(Color.green)
-                            .foregroundColor(.white)
-                            .clipShape(RoundedRectangle(cornerRadius: 15))
                         }
                     } else {
                         Button(action: {
+                            guard vm.validateDFAMachine() else {
+                                withAnimation { isOverlayExpanded = false }
+                                return
+                            }
+                            
                             withAnimation {
                                 isOverlayExpanded = false
                             }
@@ -288,20 +442,61 @@ struct GameOverlayView: View {
                 .zIndex(3)
                 .transition(.scale.combined(with: .opacity))
             }
+            
+            if gameManager.isGeneratingAILevel {
+                ZStack {
+                    Color(UIColor.systemBackground).opacity(0.85)
+                        .ignoresSafeArea()
+                    
+                    VStack(spacing: 25) {
+                        ProgressView()
+                            .scaleEffect(2.0)
+                            .tint(.purple)
+                        
+                        Text("Generating AI Puzzle...")
+                            .font(.title2.bold())
+                            .foregroundColor(.primary)
+                            
+                        Text("Designing a new DFA constraint rule and test cases.")
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 20)
+                    }
+                    .padding(40)
+                    .background(Color(UIColor.secondarySystemBackground))
+                    .clipShape(RoundedRectangle(cornerRadius: 25))
+                    .shadow(color: Color.black.opacity(0.2), radius: 20, x: 0, y: 10)
+                }
+                .zIndex(4)
+                .transition(.opacity)
+            }
         }
         .onAppear {
-            vm.resetSimulation()
-            vm.nodes.removeAll()
-            vm.transitions.removeAll()
+            if let solution = initialSavedSolution {
+                gameManager.loadSavedSolution(solution, into: vm)
+                return
+            }
+            
+            vm.clearCanvas()
             gameManager.resetTests()
             
             if gameManager.currentMode == .endlessAI {
-                Task {
-                    await gameManager.generateNextAILevel()
+                if gameManager.currentLevel == nil || !gameManager.wasGeneratedByAI {
+                    Task {
+                        await gameManager.presentNextAILevel()
+                    }
                 }
             } else if gameManager.currentMode == .campaign {
-                gameManager.loadCampaignLevel(index: 0)
+                if gameManager.currentLevel == nil || gameManager.wasGeneratedByAI {
+                    let saved = UserDefaults.standard.integer(forKey: "savedCampaignIndex")
+                    gameManager.loadCampaignLevel(index: saved)
+                }
             }
+        }
+
+        .onDisappear {
+            gameManager.cancelPrefetchTasks()
         }
         .environmentObject(gameManager)
     }

@@ -12,6 +12,9 @@ class MachineViewModel: ObservableObject {
     @Published var remainingInputString: String = ""
     @Published var testString: String = ""
     
+    @Published var enforceStrictDFA: Bool = false
+    @Published var toastMessage: String? = nil
+    
     
     private var nodeCounter = 0
     
@@ -24,6 +27,9 @@ class MachineViewModel: ObservableObject {
     }
     
     func addNode(at position: CGPoint) {
+        if nodes.isEmpty {
+            nodeCounter = 0
+        }
         let newNode = StateNode(
             name: "q\(nodeCounter)",
             position: position,
@@ -32,6 +38,27 @@ class MachineViewModel: ObservableObject {
         )
         nodes.append(newNode)
         nodeCounter += 1
+    }
+    
+    func clearCanvas() {
+        nodes.removeAll()
+        transitions.removeAll()
+        nodeCounter = 0
+        drawStartNodeID = nil
+        currentDragLocation = nil
+        resetSimulation()
+    }
+    
+    /// Updates `nodeCounter` after nodes are replaced programmatically (e.g., Auto-Draw or loading a saved solution)
+    /// so the next user-added node never duplicates an existing `q<N>` name.
+    func syncNodeCounter() {
+        var nextIndex = 0
+        for node in nodes {
+            if node.name.hasPrefix("q"), let number = Int(node.name.dropFirst()) {
+                nextIndex = max(nextIndex, number + 1)
+            }
+        }
+        nodeCounter = max(nextIndex, nodes.count)
     }
     
     func toggleAcceptingState(for nodeID: UUID) {
@@ -63,6 +90,16 @@ class MachineViewModel: ObservableObject {
     
     func deleteTransition(id: UUID) {
         transitions.removeAll(where: { $0.id == id })
+        resetSimulation()
+    }
+    
+    /// Removes a single symbol from a transition, deleting the transition entirely if no symbols remain.
+    func removeSymbol(_ symbol: Character, from transitionID: UUID) {
+        guard let index = transitions.firstIndex(where: { $0.id == transitionID }) else { return }
+        transitions[index].symbols.removeAll(where: { $0 == symbol })
+        if transitions[index].symbols.isEmpty {
+            transitions.remove(at: index)
+        }
         resetSimulation()
     }
     
@@ -102,9 +139,7 @@ class MachineViewModel: ObservableObject {
     }
     
     func loadDemo() {
-        nodes.removeAll()
-        transitions.removeAll()
-        nodeCounter = 0
+        clearCanvas()
         
         
         let q0 = StateNode(name: "q0", position: CGPoint(x: 200, y: 300), isStartState: true, isAcceptingState: false)
@@ -134,11 +169,70 @@ class MachineViewModel: ObservableObject {
         currentActiveNodeID = nil
         currentActiveTransitionID = nil
         remainingInputString = ""
+        toastMessage = nil
+    }
+    
+    func validateDFAMachine(alphabet: [Character]? = nil) -> Bool {
+        let activeAlphabet = alphabet ?? GameManager.shared.currentLevel?.alphabet ?? ["0", "1"]
+        let alphabetSet = Set(activeAlphabet)
+        for node in nodes {
+            let outTransitions = transitions.filter { $0.fromNodeID == node.id }
+            
+            // Catch out-of-alphabet typos immediately before running simulation animations.
+            for transition in outTransitions {
+                if let invalidSymbol = transition.symbols.first(where: { !alphabetSet.contains($0) }) {
+                    let allowedStr = activeAlphabet.map { String($0) }.joined(separator: ", ")
+                    let message = "Invalid DFA: State '\(node.name)' uses symbol '\(invalidSymbol)', which is not in { \(allowedStr) }."
+                    self.toastMessage = message
+                    
+                    Task {
+                        try? await Task.sleep(nanoseconds: 4_000_000_000)
+                        await MainActor.run {
+                            if self.toastMessage == message {
+                                withAnimation {
+                                    self.toastMessage = nil
+                                }
+                            }
+                        }
+                    }
+                    return false
+                }
+            }
+            
+            var missingSymbols: [Character] = []
+            
+            for symbol in activeAlphabet {
+                if !outTransitions.contains(where: { $0.symbols.contains(symbol) }) {
+                    missingSymbols.append(symbol)
+                }
+            }
+            
+            if !missingSymbols.isEmpty {
+                let symbolStr = missingSymbols.map { "'\($0)'" }.joined(separator: ", ")
+                let message = "Invalid DFA: State '\(node.name)' is missing a transition for \(symbolStr)."
+                self.toastMessage = message
+                
+                Task {
+                    try? await Task.sleep(nanoseconds: 4_000_000_000)
+                    await MainActor.run {
+                        if self.toastMessage == message {
+                            withAnimation {
+                                self.toastMessage = nil
+                            }
+                        }
+                    }
+                }
+                return false
+            }
+        }
+        return true
     }
     
     func playSimulation() async {
         guard simulationStatus != .running else { return }
-        guard !testString.isEmpty else { return }
+        if enforceStrictDFA {
+            guard validateDFAMachine() else { return }
+        }
         
         resetSimulation()
         simulationStatus = .running
