@@ -1,11 +1,11 @@
-# Xcode & SwiftPM
+# Xcode & macOS
 .DS_Store
 */.DS_Store
-.build/
-*/.build/
-*.xcuserstate
-project.xcworkspace/xcuserdata/
-package.xcworkspace/xcuserdata/
-xcuserdata/
 DerivedData/
-.swiftpm/xcode/package.xcworkspace/xcuserdata/
+build/
+.build/
+*.xcuserstate
+xcuserdata/
+project.xcworkspace/xcuserdata/
+*.xcscmblueprint
+*.xccheckout

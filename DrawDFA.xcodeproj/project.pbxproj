@@ -1,0 +1,443 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		D30000000000000000000001 /* FoundationModels.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D20000000000000000000003 /* FoundationModels.framework */; settings = {ATTRIBUTES = (Weak, ); }; };
+		DB0000000000000000000001 /* AutomatonEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA0000000000000000000001 /* AutomatonEngine.swift */; };
+		DB0000000000000000000002 /* CloudLLMService.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA0000000000000000000002 /* CloudLLMService.swift */; };
+		DB0000000000000000000003 /* DFAPuzzleValidator.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA0000000000000000000003 /* DFAPuzzleValidator.swift */; };
+		DB0000000000000000000004 /* FoundationModelsPuzzleSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA0000000000000000000004 /* FoundationModelsPuzzleSource.swift */; };
+		DB0000000000000000000005 /* GameManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA0000000000000000000005 /* GameManager.swift */; };
+		DB0000000000000000000006 /* GameOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA0000000000000000000006 /* GameOverlayView.swift */; };
+		DB0000000000000000000007 /* LegacyPuzzleGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA0000000000000000000007 /* LegacyPuzzleGenerator.swift */; };
+		DB0000000000000000000008 /* MachineViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA0000000000000000000008 /* MachineViewModel.swift */; };
+		DB0000000000000000000009 /* MainCanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA0000000000000000000009 /* MainCanvasView.swift */; };
+		DB000000000000000000000A /* MainMenuScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA000000000000000000000A /* MainMenuScreen.swift */; };
+		DB000000000000000000000B /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA000000000000000000000B /* Models.swift */; };
+		DB000000000000000000000C /* PuzzleGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA000000000000000000000C /* PuzzleGenerator.swift */; };
+		DB000000000000000000000D /* ReferenceDFA.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA000000000000000000000D /* ReferenceDFA.swift */; };
+		DB000000000000000000000E /* SavedSolutionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA000000000000000000000E /* SavedSolutionsView.swift */; };
+		DB000000000000000000000F /* SolutionStorageManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA000000000000000000000F /* SolutionStorageManager.swift */; };
+		DB0000000000000000000010 /* StateMachineApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA0000000000000000000010 /* StateMachineApp.swift */; };
+		DB0000000000000000000011 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DA0000000000000000000011 /* Assets.xcassets */; };
+		DB0000000000000000000020 /* DrawDFATests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA0000000000000000000020 /* DrawDFATests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		D50000000000000000000002 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D00000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D10000000000000000000001;
+			remoteInfo = DrawDFA;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		D20000000000000000000001 /* DrawDFA.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DrawDFA.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D20000000000000000000002 /* DrawDFATests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DrawDFATests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		D20000000000000000000003 /* FoundationModels.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = FoundationModels.framework; path = System/Library/Frameworks/FoundationModels.framework; sourceTree = SDKROOT; };
+		DA0000000000000000000001 /* AutomatonEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutomatonEngine.swift; sourceTree = "<group>"; };
+		DA0000000000000000000002 /* CloudLLMService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudLLMService.swift; sourceTree = "<group>"; };
+		DA0000000000000000000003 /* DFAPuzzleValidator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DFAPuzzleValidator.swift; sourceTree = "<group>"; };
+		DA0000000000000000000004 /* FoundationModelsPuzzleSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoundationModelsPuzzleSource.swift; sourceTree = "<group>"; };
+		DA0000000000000000000005 /* GameManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameManager.swift; sourceTree = "<group>"; };
+		DA0000000000000000000006 /* GameOverlayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameOverlayView.swift; sourceTree = "<group>"; };
+		DA0000000000000000000007 /* LegacyPuzzleGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegacyPuzzleGenerator.swift; sourceTree = "<group>"; };
+		DA0000000000000000000008 /* MachineViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MachineViewModel.swift; sourceTree = "<group>"; };
+		DA0000000000000000000009 /* MainCanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainCanvasView.swift; sourceTree = "<group>"; };
+		DA000000000000000000000A /* MainMenuScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainMenuScreen.swift; sourceTree = "<group>"; };
+		DA000000000000000000000B /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		DA000000000000000000000C /* PuzzleGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PuzzleGenerator.swift; sourceTree = "<group>"; };
+		DA000000000000000000000D /* ReferenceDFA.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReferenceDFA.swift; sourceTree = "<group>"; };
+		DA000000000000000000000E /* SavedSolutionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedSolutionsView.swift; sourceTree = "<group>"; };
+		DA000000000000000000000F /* SolutionStorageManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolutionStorageManager.swift; sourceTree = "<group>"; };
+		DA0000000000000000000010 /* StateMachineApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StateMachineApp.swift; sourceTree = "<group>"; };
+		DA0000000000000000000011 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		DA0000000000000000000020 /* DrawDFATests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrawDFATests.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		D40000000000000000000002 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D30000000000000000000001 /* FoundationModels.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D40000000000000000000005 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		D00000000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				D00000000000000000000003 /* DrawDFA */,
+				D00000000000000000000004 /* DrawDFATests */,
+				D00000000000000000000006 /* Frameworks */,
+				D00000000000000000000005 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		D00000000000000000000003 /* DrawDFA */ = {
+			isa = PBXGroup;
+			children = (
+				DA0000000000000000000001 /* AutomatonEngine.swift */,
+				DA0000000000000000000002 /* CloudLLMService.swift */,
+				DA0000000000000000000003 /* DFAPuzzleValidator.swift */,
+				DA0000000000000000000004 /* FoundationModelsPuzzleSource.swift */,
+				DA0000000000000000000005 /* GameManager.swift */,
+				DA0000000000000000000006 /* GameOverlayView.swift */,
+				DA0000000000000000000007 /* LegacyPuzzleGenerator.swift */,
+				DA0000000000000000000008 /* MachineViewModel.swift */,
+				DA0000000000000000000009 /* MainCanvasView.swift */,
+				DA000000000000000000000A /* MainMenuScreen.swift */,
+				DA000000000000000000000B /* Models.swift */,
+				DA000000000000000000000C /* PuzzleGenerator.swift */,
+				DA000000000000000000000D /* ReferenceDFA.swift */,
+				DA000000000000000000000E /* SavedSolutionsView.swift */,
+				DA000000000000000000000F /* SolutionStorageManager.swift */,
+				DA0000000000000000000010 /* StateMachineApp.swift */,
+				DA0000000000000000000011 /* Assets.xcassets */,
+			);
+			path = DrawDFA;
+			sourceTree = "<group>";
+		};
+		D00000000000000000000004 /* DrawDFATests */ = {
+			isa = PBXGroup;
+			children = (
+				DA0000000000000000000020 /* DrawDFATests.swift */,
+			);
+			path = DrawDFATests;
+			sourceTree = "<group>";
+		};
+		D00000000000000000000005 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				D20000000000000000000001 /* DrawDFA.app */,
+				D20000000000000000000002 /* DrawDFATests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		D00000000000000000000006 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				D20000000000000000000003 /* FoundationModels.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		D10000000000000000000001 /* DrawDFA */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D60000000000000000000002 /* Build configuration list for PBXNativeTarget "DrawDFA" */;
+			buildPhases = (
+				D40000000000000000000001 /* Sources */,
+				D40000000000000000000002 /* Frameworks */,
+				D40000000000000000000003 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = DrawDFA;
+			productName = DrawDFA;
+			productReference = D20000000000000000000001 /* DrawDFA.app */;
+			productType = "com.apple.product-type.application";
+		};
+		D10000000000000000000002 /* DrawDFATests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D60000000000000000000003 /* Build configuration list for PBXNativeTarget "DrawDFATests" */;
+			buildPhases = (
+				D40000000000000000000004 /* Sources */,
+				D40000000000000000000005 /* Frameworks */,
+				D40000000000000000000006 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D50000000000000000000001 /* PBXTargetDependency */,
+			);
+			name = DrawDFATests;
+			productName = DrawDFATests;
+			productReference = D20000000000000000000002 /* DrawDFATests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D00000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					D10000000000000000000001 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					D10000000000000000000002 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = D10000000000000000000001;
+					};
+				};
+			};
+			buildConfigurationList = D60000000000000000000001 /* Build configuration list for PBXProject "DrawDFA" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = D00000000000000000000002;
+			productRefGroup = D00000000000000000000005 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				D10000000000000000000001 /* DrawDFA */,
+				D10000000000000000000002 /* DrawDFATests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		D40000000000000000000003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DB0000000000000000000011 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D40000000000000000000006 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		D40000000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DB0000000000000000000001 /* AutomatonEngine.swift in Sources */,
+				DB0000000000000000000002 /* CloudLLMService.swift in Sources */,
+				DB0000000000000000000003 /* DFAPuzzleValidator.swift in Sources */,
+				DB0000000000000000000004 /* FoundationModelsPuzzleSource.swift in Sources */,
+				DB0000000000000000000005 /* GameManager.swift in Sources */,
+				DB0000000000000000000006 /* GameOverlayView.swift in Sources */,
+				DB0000000000000000000007 /* LegacyPuzzleGenerator.swift in Sources */,
+				DB0000000000000000000008 /* MachineViewModel.swift in Sources */,
+				DB0000000000000000000009 /* MainCanvasView.swift in Sources */,
+				DB000000000000000000000A /* MainMenuScreen.swift in Sources */,
+				DB000000000000000000000B /* Models.swift in Sources */,
+				DB000000000000000000000C /* PuzzleGenerator.swift in Sources */,
+				DB000000000000000000000D /* ReferenceDFA.swift in Sources */,
+				DB000000000000000000000E /* SavedSolutionsView.swift in Sources */,
+				DB000000000000000000000F /* SolutionStorageManager.swift in Sources */,
+				DB0000000000000000000010 /* StateMachineApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D40000000000000000000004 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DB0000000000000000000020 /* DrawDFATests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		D50000000000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D10000000000000000000001 /* DrawDFA */;
+			targetProxy = D50000000000000000000002 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		D60000000000000000000011 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		D60000000000000000000012 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_OPTIMIZATION_LEVEL = fast;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		D60000000000000000000021 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.studentchallenge.statemachine;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_BARE_SLASH_REGEX_LITERALS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		D60000000000000000000022 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.studentchallenge.statemachine;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_BARE_SLASH_REGEX_LITERALS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		D60000000000000000000031 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.studentchallenge.statemachine.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/DrawDFA.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/DrawDFA";
+			};
+			name = Debug;
+		};
+		D60000000000000000000032 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.studentchallenge.statemachine.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/DrawDFA.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/DrawDFA";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		D60000000000000000000001 /* Build configuration list for PBXProject "DrawDFA" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D60000000000000000000011 /* Debug */,
+				D60000000000000000000012 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D60000000000000000000002 /* Build configuration list for PBXNativeTarget "DrawDFA" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D60000000000000000000021 /* Debug */,
+				D60000000000000000000022 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D60000000000000000000003 /* Build configuration list for PBXNativeTarget "DrawDFATests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D60000000000000000000031 /* Debug */,
+				D60000000000000000000032 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = D00000000000000000000001 /* Project object */;
+}
