@@ -203,7 +203,7 @@ struct MainCanvasView: View {
             .glassEffect(.regular.interactive(), in: .circle)
             .accessibilityLabel("Back")
             
-            Text("Draw DFA")
+            Text("Automata Lab")
                 .font(.title2.bold())
             
             Spacer()
@@ -284,7 +284,7 @@ struct MainCanvasView: View {
             .glassEffect(.regular.interactive(), in: .circle)
             .accessibilityLabel("Back")
             
-            Text("Draw DFA")
+            Text("Automata Lab")
                 .font(.headline.bold())
                 .lineLimit(1)
             
