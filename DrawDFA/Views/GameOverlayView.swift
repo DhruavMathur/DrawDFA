@@ -53,10 +53,11 @@ struct GameOverlayView: View {
         ZStack {
             
             MainCanvasView(vm: vm, onLoadSavedSolution: { solution in
-                gameManager.loadSavedSolution(solution, into: vm)
+                gameManager.resetTests()
                 withAnimation(.spring()) {
-                    isOverlayExpanded = true
+                    vm.appendDiagram(nodes: solution.nodes, transitions: solution.transitions)
                 }
+                vm.showToast("Added '\(solution.level.title)' diagram to canvas.", color: .indigo, duration: 2.5)
             })
                 .zIndex(0)
             

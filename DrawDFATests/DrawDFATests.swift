@@ -1540,6 +1540,85 @@ final class InfiniteCanvasCameraTests: XCTestCase {
         vm.canvasScale = 1.0
         XCTAssertFalse(vm.isCanvasTransformed)
     }
+    
+    @MainActor
+    func testAppendDiagramIntoEmptyCanvasPreservesStartAndRenamesFromZero() {
+        let vm = MachineViewModel()
+        vm.canvasOffset = CGSize(width: 120, height: -40)
+        vm.canvasScale = 1.5
+        
+        let s0 = StateNode(name: "q2", position: CGPoint(x: 100, y: 200), isStartState: false, isAcceptingState: false)
+        let s1 = StateNode(name: "q5", position: CGPoint(x: 260, y: 200), isStartState: true, isAcceptingState: true)
+        let t0 = Transition(fromNodeID: s0.id, toNodeID: s1.id, symbols: ["1"])
+        
+        vm.appendDiagram(nodes: [s0, s1], transitions: [t0])
+        
+        XCTAssertEqual(vm.nodes.map(\.name), ["q0", "q1"])
+        XCTAssertEqual(vm.canvasOffset, .zero)
+        XCTAssertEqual(vm.canvasScale, 1.0)
+        XCTAssertEqual(vm.nodes.filter(\.isStartState).count, 1)
+        XCTAssertTrue(vm.nodes[1].isStartState)
+        XCTAssertTrue(vm.nodes[1].isAcceptingState)
+        XCTAssertEqual(vm.transitions.count, 1)
+        XCTAssertNotEqual(vm.nodes[0].id, s0.id)
+        XCTAssertNotEqual(vm.transitions[0].id, t0.id)
+        XCTAssertEqual(vm.transitions[0].fromNodeID, vm.nodes[0].id)
+        XCTAssertEqual(vm.transitions[0].toNodeID, vm.nodes[1].id)
+    }
+    
+    @MainActor
+    func testAppendDiagramOntoExistingCanvasRenumbersShiftsAndKeepsSingleStartState() {
+        let vm = MachineViewModel()
+        for i in 0..<4 {
+            vm.addNode(at: CGPoint(x: CGFloat(100 + i * 80), y: 300))
+        }
+        let existingMaxX = vm.nodes.map(\.position.x).max() ?? 0
+        let existingStartID = vm.nodes.first(where: \.isStartState)?.id
+        
+        let saved: [StateNode] = (0..<5).map { (i: Int) -> StateNode in
+            let x = CGFloat(50 + i * 70)
+            return StateNode(
+                name: "q\(i)",
+                position: CGPoint(x: x, y: 100),
+                isStartState: i == 0,
+                isAcceptingState: i == 4
+            )
+        }
+        let savedTransition = Transition(fromNodeID: saved[0].id, toNodeID: saved[4].id, symbols: ["0", "1"])
+        
+        vm.appendDiagram(nodes: saved, transitions: [savedTransition])
+        
+        XCTAssertEqual(vm.nodes.count, 9)
+        XCTAssertEqual(vm.nodes.suffix(5).map(\.name), ["q4", "q5", "q6", "q7", "q8"])
+        XCTAssertEqual(vm.nodes.filter(\.isStartState).count, 1)
+        XCTAssertEqual(vm.nodes.first(where: \.isStartState)?.id, existingStartID)
+        
+        let appendedMinX = vm.nodes.suffix(5).map(\.position.x).min() ?? 0
+        XCTAssertGreaterThan(appendedMinX, existingMaxX)
+        
+        XCTAssertEqual(vm.transitions.count, 1)
+        XCTAssertEqual(vm.transitions[0].fromNodeID, vm.nodes[4].id)
+        XCTAssertEqual(vm.transitions[0].toNodeID, vm.nodes[8].id)
+        
+        vm.addNode(at: CGPoint(x: 900, y: 300))
+        XCTAssertEqual(vm.nodes.last?.name, "q9")
+    }
+    
+    @MainActor
+    func testAppendSameDiagramTwiceCreatesIndependentCopies() {
+        let vm = MachineViewModel()
+        let a = StateNode(name: "q0", position: CGPoint(x: 100, y: 100), isStartState: true, isAcceptingState: false)
+        let b = StateNode(name: "q1", position: CGPoint(x: 200, y: 100), isStartState: false, isAcceptingState: true)
+        let t = Transition(fromNodeID: a.id, toNodeID: b.id, symbols: ["a"])
+        
+        vm.appendDiagram(nodes: [a, b], transitions: [t])
+        vm.appendDiagram(nodes: [a, b], transitions: [t])
+        
+        XCTAssertEqual(vm.nodes.map(\.name), ["q0", "q1", "q2", "q3"])
+        XCTAssertEqual(Set(vm.nodes.map(\.id)).count, 4)
+        XCTAssertEqual(Set(vm.transitions.map(\.id)).count, 2)
+        XCTAssertEqual(vm.nodes.filter(\.isStartState).count, 1)
+    }
 }
 
 

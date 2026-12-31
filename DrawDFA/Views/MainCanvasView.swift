@@ -177,7 +177,10 @@ struct MainCanvasView: View {
             HelpInstructionsView()
         }
         .sheet(isPresented: $showingSavedSolutionsSheet) {
-            SavedSolutionsView(onLoadSolution: onLoadSavedSolution)
+            SavedSolutionsView(
+                loadButtonTitle: "Add Diagram to Canvas",
+                onLoadSolution: onLoadSavedSolution
+            )
         }
         .sheet(item: $editingTransition) { ref in
             TransitionSymbolsSheet(transitionID: ref.id, vm: vm)

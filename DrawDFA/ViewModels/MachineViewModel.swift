@@ -105,6 +105,88 @@ class MachineViewModel: ObservableObject {
         nodeCounter = max(nextIndex, nodes.count)
     }
     
+    /// Appends a saved diagram onto the canvas without replacing the active puzzle.
+    /// Assigns fresh UUIDs, renumbers sequentially from the next free `q<N>`, shifts right to avoid overlap,
+    /// and preserves the single-start-state invariant when nodes already exist.
+    func appendDiagram(nodes importedNodes: [StateNode], transitions importedTransitions: [Transition]) {
+        guard !importedNodes.isEmpty else { return }
+        
+        let wasEmpty = nodes.isEmpty
+        let hasExistingStart = nodes.contains(where: { $0.isStartState })
+        
+        let startIndex: Int
+        let offsetX: CGFloat
+        let offsetY: CGFloat
+        
+        if wasEmpty {
+            recenterCanvas()
+            startIndex = 0
+            offsetX = 0
+            offsetY = 0
+        } else {
+            var nextIndex = nodeCounter
+            for node in nodes {
+                if node.name.hasPrefix("q"), let number = Int(node.name.dropFirst()) {
+                    nextIndex = max(nextIndex, number + 1)
+                }
+            }
+            startIndex = max(nextIndex, nodes.count)
+            
+            let existingMaxX = nodes.map(\.position.x).max() ?? 0
+            let existingMinY = nodes.map(\.position.y).min() ?? 0
+            let existingMaxY = nodes.map(\.position.y).max() ?? 0
+            
+            let importedMinX = importedNodes.map(\.position.x).min() ?? 0
+            let importedMinY = importedNodes.map(\.position.y).min() ?? 0
+            let importedMaxY = importedNodes.map(\.position.y).max() ?? 0
+            
+            offsetX = (existingMaxX - importedMinX) + 260
+            offsetY = ((existingMinY + existingMaxY) / 2) - ((importedMinY + importedMaxY) / 2)
+        }
+        
+        var idMap: [UUID: UUID] = [:]
+        var mappedNodes: [StateNode] = []
+        mappedNodes.reserveCapacity(importedNodes.count)
+        
+        for (offset, node) in importedNodes.enumerated() {
+            let newID = UUID()
+            idMap[node.id] = newID
+            mappedNodes.append(
+                StateNode(
+                    id: newID,
+                    name: "q\(startIndex + offset)",
+                    position: CGPoint(x: node.position.x + offsetX, y: node.position.y + offsetY),
+                    isStartState: (wasEmpty || !hasExistingStart) ? node.isStartState : false,
+                    isAcceptingState: node.isAcceptingState
+                )
+            )
+        }
+        
+        if wasEmpty, !mappedNodes.contains(where: { $0.isStartState }) {
+            mappedNodes[0].isStartState = true
+        }
+        
+        var mappedTransitions: [Transition] = []
+        mappedTransitions.reserveCapacity(importedTransitions.count)
+        for transition in importedTransitions {
+            guard let newFrom = idMap[transition.fromNodeID],
+                  let newTo = idMap[transition.toNodeID] else { continue }
+            mappedTransitions.append(
+                Transition(
+                    id: UUID(),
+                    fromNodeID: newFrom,
+                    toNodeID: newTo,
+                    symbols: transition.symbols
+                )
+            )
+        }
+        
+        nodes.append(contentsOf: mappedNodes)
+        transitions.append(contentsOf: mappedTransitions)
+        syncNodeCounter()
+        resetSimulation()
+    }
+    
     func toggleAcceptingState(for nodeID: UUID) {
         guard let index = nodes.firstIndex(where: { $0.id == nodeID }) else { return }
         nodes[index].isAcceptingState.toggle()

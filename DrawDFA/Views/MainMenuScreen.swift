@@ -35,7 +35,10 @@ struct MainMenuScreen: View {
                 }
             }
             .sheet(isPresented: $showingSavedSolutions) {
-                SavedSolutionsView { solution in
+                SavedSolutionsView(
+                    loadButtonTitle: "Load Puzzle",
+                    infoBannerText: "Opening a puzzle loads its question and diagram. Tapping Next or Skip afterwards moves to a new Endless AI puzzle — reopen Saved Solutions to pick another."
+                ) { solution in
                     self.solutionToLoad = solution
                     let isCampaign = solution.level.referenceDFA == nil && (0...2).contains(solution.level.id)
                     self.selectedMode = isCampaign ? .campaign : .endlessAI
