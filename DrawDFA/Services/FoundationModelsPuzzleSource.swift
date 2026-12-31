@@ -184,26 +184,25 @@ struct FoundationModelsPuzzleSource: Sendable {
     /// Current runtime availability of Apple's on-device language model.
     var availabilityStatus: ModelAvailabilityStatus {
         #if canImport(FoundationModels)
-        if #available(iOS 26.0, *) {
-            switch SystemLanguageModel.default.availability {
-            case .available:
-                return .available
-            case .unavailable(.modelNotReady):
-                return .notReady
-            case .unavailable(.deviceNotEligible), .unavailable(.appleIntelligenceNotEnabled):
-                return .unavailable
-            @unknown default:
-                return .unavailable
-            }
+        switch SystemLanguageModel.default.availability {
+        case .available:
+            return .available
+        case .unavailable(.modelNotReady):
+            return .notReady
+        case .unavailable(.deviceNotEligible), .unavailable(.appleIntelligenceNotEnabled):
+            return .unavailable
+        @unknown default:
+            return .unavailable
         }
-        #endif
+        #else
         return .unavailable
+        #endif
     }
 
     /// Prewarms the on-device model when Endless AI Mode opens so the first puzzle feels snappy.
     func prewarm() {
         #if canImport(FoundationModels)
-        if #available(iOS 26.0, *), availabilityStatus == .available {
+        if availabilityStatus == .available {
             let session = LanguageModelSession(instructions: Self.puzzleInstructions)
             session.prewarm()
         }
@@ -243,7 +242,7 @@ struct FoundationModelsPuzzleSource: Sendable {
 
         // For `.single` / `.not` modes, try on-device parameter generation with bounded retries.
         #if canImport(FoundationModels)
-        if #available(iOS 26.0, *), availabilityStatus == .available {
+        if availabilityStatus == .available {
             var lastError: String?
 
             for _ in 0...maxRetries {
@@ -309,7 +308,7 @@ struct FoundationModelsPuzzleSource: Sendable {
         actualAccepted: Bool
     ) async -> String? {
         #if canImport(FoundationModels)
-        if #available(iOS 26.0, *), availabilityStatus == .available, !Task.isCancelled {
+        if availabilityStatus == .available, !Task.isCancelled {
             do {
                 let session = LanguageModelSession(
                     instructions: "You are a concise, encouraging automata tutor. Give a single-sentence hint without revealing the full state diagram."
@@ -340,7 +339,7 @@ struct FoundationModelsPuzzleSource: Sendable {
 
     private func generateFlavor(for puzzle: GeneratedPuzzle) async -> (title: String, flavor: String)? {
         #if canImport(FoundationModels)
-        if #available(iOS 26.0, *), availabilityStatus == .available, !Task.isCancelled {
+        if availabilityStatus == .available, !Task.isCancelled {
             do {
                 let session = LanguageModelSession(
                     instructions: "Write playful, crisp puzzle titles and one-sentence real-world story framings for computer science puzzles."
@@ -396,7 +395,6 @@ struct FoundationModelsPuzzleSource: Sendable {
 // MARK: - On-Device Generable Schemas (iOS 26+)
 
 #if canImport(FoundationModels)
-@available(iOS 26.0, *)
 @Generable
 private struct SinglePuzzleDraft {
     @Guide(description: "2 or 3 character substring using only symbols from the alphabet (for contains/forbids/startsWith/endsWith).")
@@ -421,7 +419,6 @@ private struct SinglePuzzleDraft {
     var flavor: String
 }
 
-@available(iOS 26.0, *)
 @Generable
 private struct PuzzleFlavorDraft {
     @Guide(description: "Playful puzzle title, maximum 5 words.")
@@ -431,7 +428,6 @@ private struct PuzzleFlavorDraft {
     var flavor: String
 }
 
-@available(iOS 26.0, *)
 @Generable
 private struct CounterexampleHintDraft {
     @Guide(description: "One short, encouraging sentence helping the student fix their DFA without spoiling the full solution.")

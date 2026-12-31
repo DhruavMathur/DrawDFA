@@ -457,7 +457,7 @@ extension ReferenceDFA {
     func generateExamples(
         passingCount: Int = 3,
         failingCount: Int = 3,
-        maxExpansions: Int = 512
+        maxExpansions: Int = 4096
     ) -> (passing: [String], failing: [String]) {
         guard passingCount > 0 || failingCount > 0 else {
             return ([], [])

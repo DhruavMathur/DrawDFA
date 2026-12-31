@@ -94,25 +94,89 @@
 		D00000000000000000000003 /* DrawDFA */ = {
 			isa = PBXGroup;
 			children = (
-				DA0000000000000000000001 /* AutomatonEngine.swift */,
-				DA0000000000000000000002 /* CloudLLMService.swift */,
-				DA0000000000000000000003 /* DFAPuzzleValidator.swift */,
-				DA0000000000000000000004 /* FoundationModelsPuzzleSource.swift */,
-				DA0000000000000000000005 /* GameManager.swift */,
-				DA0000000000000000000006 /* GameOverlayView.swift */,
-				DA0000000000000000000007 /* LegacyPuzzleGenerator.swift */,
-				DA0000000000000000000008 /* MachineViewModel.swift */,
-				DA0000000000000000000009 /* MainCanvasView.swift */,
-				DA000000000000000000000A /* MainMenuScreen.swift */,
-				DA000000000000000000000B /* Models.swift */,
-				DA000000000000000000000C /* PuzzleGenerator.swift */,
-				DA000000000000000000000D /* ReferenceDFA.swift */,
-				DA000000000000000000000E /* SavedSolutionsView.swift */,
-				DA000000000000000000000F /* SolutionStorageManager.swift */,
-				DA0000000000000000000010 /* StateMachineApp.swift */,
-				DA0000000000000000000011 /* Assets.xcassets */,
+				D00000000000000000000010 /* App */,
+				D00000000000000000000011 /* Models */,
+				D00000000000000000000012 /* ViewModels */,
+				D00000000000000000000013 /* Views */,
+				D00000000000000000000014 /* Engine */,
+				D00000000000000000000015 /* Services */,
+				D00000000000000000000017 /* Resources */,
 			);
 			path = DrawDFA;
+			sourceTree = "<group>";
+		};
+		D00000000000000000000010 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				DA0000000000000000000010 /* StateMachineApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		D00000000000000000000011 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				DA000000000000000000000B /* Models.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		D00000000000000000000012 /* ViewModels */ = {
+			isa = PBXGroup;
+			children = (
+				DA0000000000000000000008 /* MachineViewModel.swift */,
+				DA0000000000000000000005 /* GameManager.swift */,
+			);
+			path = ViewModels;
+			sourceTree = "<group>";
+		};
+		D00000000000000000000013 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				DA000000000000000000000A /* MainMenuScreen.swift */,
+				DA0000000000000000000009 /* MainCanvasView.swift */,
+				DA0000000000000000000006 /* GameOverlayView.swift */,
+				DA000000000000000000000E /* SavedSolutionsView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		D00000000000000000000014 /* Engine */ = {
+			isa = PBXGroup;
+			children = (
+				DA0000000000000000000001 /* AutomatonEngine.swift */,
+				DA000000000000000000000D /* ReferenceDFA.swift */,
+				DA000000000000000000000C /* PuzzleGenerator.swift */,
+				DA0000000000000000000003 /* DFAPuzzleValidator.swift */,
+			);
+			path = Engine;
+			sourceTree = "<group>";
+		};
+		D00000000000000000000015 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				DA0000000000000000000004 /* FoundationModelsPuzzleSource.swift */,
+				DA000000000000000000000F /* SolutionStorageManager.swift */,
+				D00000000000000000000016 /* Legacy */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		D00000000000000000000016 /* Legacy */ = {
+			isa = PBXGroup;
+			children = (
+				DA0000000000000000000002 /* CloudLLMService.swift */,
+				DA0000000000000000000007 /* LegacyPuzzleGenerator.swift */,
+			);
+			path = Legacy;
+			sourceTree = "<group>";
+		};
+		D00000000000000000000017 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				DA0000000000000000000011 /* Assets.xcassets */,
+			);
+			path = Resources;
 			sourceTree = "<group>";
 		};
 		D00000000000000000000004 /* DrawDFATests */ = {

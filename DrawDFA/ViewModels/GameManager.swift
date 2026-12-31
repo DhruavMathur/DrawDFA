@@ -531,6 +531,7 @@ class GameManager: ObservableObject {
         vm.nodes = solution.nodes
         vm.transitions = solution.transitions
         vm.syncNodeCounter()
+        vm.recenterCanvas()
         print("📂 Loaded saved solution '\(solution.level.title)' onto canvas (mode: \(currentMode.rawValue))")
     }
 }
