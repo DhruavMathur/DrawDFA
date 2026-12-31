@@ -56,10 +56,17 @@ struct MainMenuScreen: View {
     private func menuContent(isCompact: Bool) -> some View {
         VStack(spacing: isCompact ? 20 : 35) {
             VStack(spacing: isCompact ? 8 : 10) {
-                Image(systemName: "point.3.connected.trianglepath.dotted")
-                    .font(.system(size: isCompact ? 56 : 80))
-                    .foregroundColor(.indigo)
-                Text("Draw DFA")
+                Image("MenuLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: isCompact ? 76 : 104, height: isCompact ? 76 : 104)
+                    .clipShape(RoundedRectangle(cornerRadius: isCompact ? 18 : 24, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: isCompact ? 18 : 24, style: .continuous)
+                            .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                    )
+                    .shadow(color: Color.indigo.opacity(0.35), radius: 18, x: 0, y: 8)
+                Text("Automata Lab")
                     .font(.largeTitle.bold())
                 
                 Text("Master Automata Theory")

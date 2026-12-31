@@ -105,6 +105,31 @@
 			path = DrawDFA;
 			sourceTree = "<group>";
 		};
+		D00000000000000000000004 /* DrawDFATests */ = {
+			isa = PBXGroup;
+			children = (
+				DA0000000000000000000020 /* DrawDFATests.swift */,
+			);
+			path = DrawDFATests;
+			sourceTree = "<group>";
+		};
+		D00000000000000000000005 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				D20000000000000000000001 /* DrawDFA.app */,
+				D20000000000000000000002 /* DrawDFATests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		D00000000000000000000006 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				D20000000000000000000003 /* FoundationModels.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
 		D00000000000000000000010 /* App */ = {
 			isa = PBXGroup;
 			children = (
@@ -177,31 +202,6 @@
 				DA0000000000000000000011 /* Assets.xcassets */,
 			);
 			path = Resources;
-			sourceTree = "<group>";
-		};
-		D00000000000000000000004 /* DrawDFATests */ = {
-			isa = PBXGroup;
-			children = (
-				DA0000000000000000000020 /* DrawDFATests.swift */,
-			);
-			path = DrawDFATests;
-			sourceTree = "<group>";
-		};
-		D00000000000000000000005 /* Products */ = {
-			isa = PBXGroup;
-			children = (
-				D20000000000000000000001 /* DrawDFA.app */,
-				D20000000000000000000002 /* DrawDFATests.xctest */,
-			);
-			name = Products;
-			sourceTree = "<group>";
-		};
-		D00000000000000000000006 /* Frameworks */ = {
-			isa = PBXGroup;
-			children = (
-				D20000000000000000000003 /* FoundationModels.framework */,
-			);
-			name = Frameworks;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -394,7 +394,9 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = XF5943YSY5;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Automata Lab";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -405,7 +407,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.studentchallenge.statemachine;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dhruavmathur.automatalab;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_BARE_SLASH_REGEX_LITERALS = YES;
@@ -420,7 +422,9 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = XF5943YSY5;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Automata Lab";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.education";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -431,7 +435,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.studentchallenge.statemachine;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dhruavmathur.automatalab;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_BARE_SLASH_REGEX_LITERALS = YES;
@@ -445,10 +449,11 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = XF5943YSY5;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.studentchallenge.statemachine.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dhruavmathur.automatalab.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/DrawDFA.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/DrawDFA";
@@ -461,10 +466,11 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = XF5943YSY5;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.studentchallenge.statemachine.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dhruavmathur.automatalab.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/DrawDFA.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/DrawDFA";
