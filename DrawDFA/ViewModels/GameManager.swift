@@ -146,6 +146,7 @@ class GameManager: ObservableObject {
             self.isGeneratingAILevel = false
             print("✅ Displaying Level from buffer: \(nextLevel.title)")
         } else {
+            self.currentLevel = nil
             isGeneratingAILevel = true
             let generated = await generateSingleLevel()
             self.currentLevel = generated
