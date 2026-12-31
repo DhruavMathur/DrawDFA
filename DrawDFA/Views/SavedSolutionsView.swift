@@ -4,6 +4,8 @@ struct SavedSolutionsView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var storage = SolutionStorageManager.shared
     
+    var loadButtonTitle: String = "Load Puzzle"
+    var infoBannerText: String? = nil
     // Optional closures or references to load into an active game session
     var onLoadSolution: ((SavedDFASolution) -> Void)? = nil
     
@@ -49,8 +51,26 @@ struct SavedSolutionsView: View {
     
     private var solutionsListView: some View {
         List {
+            if let infoBannerText, !infoBannerText.isEmpty {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "info.circle.fill")
+                        .foregroundColor(.indigo)
+                        .font(.subheadline)
+                    Text(infoBannerText)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.indigo.opacity(0.1))
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+            }
+            
             ForEach(storage.savedSolutions) { solution in
-                SolutionCardRow(solution: solution) {
+                SolutionCardRow(solution: solution, loadButtonTitle: loadButtonTitle) {
                     onLoadSolution?(solution)
                     dismiss()
                 }
@@ -67,6 +87,7 @@ struct SavedSolutionsView: View {
 
 struct SolutionCardRow: View {
     let solution: SavedDFASolution
+    var loadButtonTitle: String = "Load Puzzle"
     let onLoad: () -> Void
     
     var body: some View {
@@ -159,7 +180,7 @@ struct SolutionCardRow: View {
             Button(action: onLoad) {
                 HStack {
                     Image(systemName: "arrow.up.forward.app.fill")
-                    Text("Load Diagram onto Canvas")
+                    Text(loadButtonTitle)
                 }
                 .font(.subheadline.bold())
                 .foregroundColor(.white)

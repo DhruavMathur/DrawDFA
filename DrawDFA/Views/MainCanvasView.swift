@@ -2,6 +2,14 @@ import SwiftUI
 
 struct MainCanvasView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    
+    private var isCompactPhonePortrait: Bool {
+        UIDevice.current.userInterfaceIdiom == .phone
+            && horizontalSizeClass == .compact
+            && verticalSizeClass == .regular
+    }
     @ObservedObject var vm: MachineViewModel
     @ObservedObject private var gameManager = GameManager.shared
     @State private var showingSymbolAlert = false
@@ -121,168 +129,20 @@ struct MainCanvasView: View {
             
             // MARK: - Top Dashboard
             VStack {
-                HStack(spacing: 12) {
-                    Button(action: {
-                        dismiss()
-                    }) {
-                        Image(systemName: "chevron.left")
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(Color.accentColor)
-                            .frame(width: 44, height: 44)
-                    }
-                    .buttonStyle(.plain)
-                    .glassEffect(.regular.interactive(), in: .circle)
-                    .accessibilityLabel("Back")
-                    
-                    Text("Draw DFA")
-                        .font(.title2.bold())
-                    
-                    Spacer()
-                    
-                    Button(action: {
-                        showingSavedSolutionsSheet = true
-                    }) {
-                        Image(systemName: "bookmark")
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(Color.accentColor)
-                            .frame(width: 44, height: 44)
-                    }
-                    .buttonStyle(.plain)
-                    .glassEffect(.regular.interactive(), in: .circle)
-                    .accessibilityLabel("Saved Solutions")
-                    
-                    Button(action: {
-                        showingInfoSheet = true
-                    }) {
-                        Image(systemName: "info.circle")
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(Color.accentColor)
-                            .frame(width: 44, height: 44)
-                    }
-                    .buttonStyle(.plain)
-                    .glassEffect(.regular.interactive(), in: .circle)
-                    .accessibilityLabel("Help & Info")
-                    
-                    Button(action: {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            isDrawModeEnabled.toggle()
-                        }
-                    }) {
-                        Label("Draw Mode", systemImage: "pencil.and.outline")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(isDrawModeEnabled ? .white : .orange)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 11)
-                    }
-                    .buttonStyle(.plain)
-                    .glassEffect(
-                        isDrawModeEnabled ? .regular.tint(.orange).interactive() : .regular.interactive(),
-                        in: .capsule
-                    )
-                    .accessibilityLabel("Draw Mode")
-                    .accessibilityValue(isDrawModeEnabled ? "On" : "Off")
-                    .help("Toggle Draw Mode for connecting transitions")
-                    
-                    Button(action: {
-                        vm.loadDemo()
-                    }) {
-                        Text("Load Demo: Ends in '01'")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 11)
-                    }
-                    .buttonStyle(.plain)
-                    .glassEffect(.regular.tint(.indigo).interactive(), in: .capsule)
+                if isCompactPhonePortrait {
+                    compactTopHeader
+                } else {
+                    regularTopHeader
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
                 
                 Spacer()
                 
                 // MARK: - Bottom Controls (Option 1: Individual Floating Liquid Glass Controls)
-                HStack(spacing: 14) {
-                    Button(action: {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            vm.enforceStrictDFA.toggle()
-                        }
-                        if vm.enforceStrictDFA {
-                            vm.showToast("Strict DFA On — Run checks all transitions & symbols.", color: .orange)
-                        } else {
-                            vm.showToast("Strict DFA Off — allows running partial DFAs.", color: Color(white: 0.25))
-                        }
-                    }) {
-                        Image(systemName: vm.enforceStrictDFA ? "checkmark.seal.fill" : "checkmark.seal")
-                            .font(.title3.weight(.semibold))
-                            .foregroundStyle(vm.enforceStrictDFA ? .white : .orange)
-                            .frame(width: 52, height: 52)
-                    }
-                    .buttonStyle(.plain)
-                    .glassEffect(
-                        vm.enforceStrictDFA ? .regular.tint(.orange).interactive() : .regular.interactive(),
-                        in: .circle
-                    )
-                    .accessibilityLabel("Strict DFA Mode")
-                    .accessibilityValue(vm.enforceStrictDFA ? "On" : "Off")
-                    .help("Toggle Strict DFA validation before Run")
-                    
-                    TextField("Test string (blank = ε)", text: $vm.testString)
-                        .textFieldStyle(.plain)
-                        .font(.title3)
-                        .keyboardType(.asciiCapable)
-                        .autocorrectionDisabled(true)
-                        .textInputAutocapitalization(.never)
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 14)
-                        .frame(maxWidth: 360)
-                        .glassEffect(.regular.interactive(), in: .capsule)
-                    
-                    let isRunning = vm.simulationStatus == .running
-                    Button(action: {
-                        if isRunning {
-                            vm.resetSimulation()
-                        } else {
-                            Task {
-                                await vm.playSimulation()
-                            }
-                        }
-                    }) {
-                        Label(
-                            isRunning ? "Stop" : "Run",
-                            systemImage: isRunning ? "stop.fill" : "play.fill"
-                        )
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 24)
-                        .padding(.vertical, 14)
-                    }
-                    .buttonStyle(.plain)
-                    .glassEffect(.regular.tint(isRunning ? .red : .green).interactive(), in: .capsule)
-                    .animation(.easeInOut(duration: 0.2), value: isRunning)
-                    
-                    Spacer()
-                    
-                    if vm.isCanvasTransformed {
-                        Button(action: {
-                            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-                                vm.recenterCanvas()
-                            }
-                        }) {
-                            Image(systemName: "scope")
-                                .font(.title3.weight(.semibold))
-                                .foregroundStyle(Color.accentColor)
-                                .frame(width: 52, height: 52)
-                        }
-                        .buttonStyle(.plain)
-                        .glassEffect(.regular.interactive(), in: .circle)
-                        .transition(.scale.combined(with: .opacity))
-                        .accessibilityLabel("Recenter Canvas")
-                        .help("Reset canvas view to origin")
-                    }
+                if isCompactPhonePortrait {
+                    compactBottomControls
+                } else {
+                    regularBottomControls
                 }
-                .animation(.easeInOut(duration: 0.2), value: vm.isCanvasTransformed)
-                .padding(.horizontal, 20)
-                .padding(.bottom, 16)
             }
         }
         .alert("Add Transition", isPresented: $showingSymbolAlert) {
@@ -317,7 +177,10 @@ struct MainCanvasView: View {
             HelpInstructionsView()
         }
         .sheet(isPresented: $showingSavedSolutionsSheet) {
-            SavedSolutionsView(onLoadSolution: onLoadSavedSolution)
+            SavedSolutionsView(
+                loadButtonTitle: "Add Diagram to Canvas",
+                onLoadSolution: onLoadSavedSolution
+            )
         }
         .sheet(item: $editingTransition) { ref in
             TransitionSymbolsSheet(transitionID: ref.id, vm: vm)
@@ -325,6 +188,345 @@ struct MainCanvasView: View {
     }
     
     // MARK: - Subviews
+    
+    private var regularTopHeader: some View {
+        HStack(spacing: 12) {
+            Button(action: {
+                dismiss()
+            }) {
+                Image(systemName: "chevron.left")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: .circle)
+            .accessibilityLabel("Back")
+            
+            Text("Draw DFA")
+                .font(.title2.bold())
+            
+            Spacer()
+            
+            Button(action: {
+                showingSavedSolutionsSheet = true
+            }) {
+                Image(systemName: "bookmark")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: .circle)
+            .accessibilityLabel("Saved Solutions")
+            
+            Button(action: {
+                showingInfoSheet = true
+            }) {
+                Image(systemName: "info.circle")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: .circle)
+            .accessibilityLabel("Help & Info")
+            
+            Button(action: {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    isDrawModeEnabled.toggle()
+                }
+            }) {
+                Label("Draw Mode", systemImage: "pencil.and.outline")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(isDrawModeEnabled ? .white : .orange)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 11)
+            }
+            .buttonStyle(.plain)
+            .glassEffect(
+                isDrawModeEnabled ? .regular.tint(.orange).interactive() : .regular.interactive(),
+                in: .capsule
+            )
+            .accessibilityLabel("Draw Mode")
+            .accessibilityValue(isDrawModeEnabled ? "On" : "Off")
+            .help("Toggle Draw Mode for connecting transitions")
+            
+            if gameManager.currentMode != .endlessAI {
+                Button(action: {
+                    vm.loadDemo()
+                }) {
+                    Text("Load Demo: Ends in '01'")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 11)
+                }
+                .buttonStyle(.plain)
+                .glassEffect(.regular.tint(.indigo).interactive(), in: .capsule)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+    }
+    
+    private var compactTopHeader: some View {
+        HStack(spacing: 8) {
+            Button(action: {
+                dismiss()
+            }) {
+                Image(systemName: "chevron.left")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: .circle)
+            .accessibilityLabel("Back")
+            
+            Text("Draw DFA")
+                .font(.headline.bold())
+                .lineLimit(1)
+            
+            Spacer()
+            
+            Button(action: {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    isDrawModeEnabled.toggle()
+                }
+            }) {
+                Image(systemName: "pencil.and.outline")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(isDrawModeEnabled ? .white : .orange)
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            .glassEffect(
+                isDrawModeEnabled ? .regular.tint(.orange).interactive() : .regular.interactive(),
+                in: .circle
+            )
+            .accessibilityLabel("Draw Mode")
+            .accessibilityValue(isDrawModeEnabled ? "On" : "Off")
+            
+            Button(action: {
+                showingInfoSheet = true
+            }) {
+                Image(systemName: "info.circle")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: .circle)
+            .accessibilityLabel("Help & Info")
+            
+            if gameManager.currentMode == .endlessAI {
+                Button(action: {
+                    showingSavedSolutionsSheet = true
+                }) {
+                    Image(systemName: "bookmark")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .accessibilityLabel("Saved Solutions")
+            } else {
+                Menu {
+                    Button {
+                        showingSavedSolutionsSheet = true
+                    } label: {
+                        Label("Saved Solutions", systemImage: "bookmark")
+                    }
+                    
+                    Button {
+                        vm.loadDemo()
+                    } label: {
+                        Label("Load Demo: Ends in '01'", systemImage: "sparkles")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .accessibilityLabel("More Options")
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 4)
+    }
+    
+    private var regularBottomControls: some View {
+        HStack(spacing: 14) {
+            Button(action: {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    vm.enforceStrictDFA.toggle()
+                }
+                if vm.enforceStrictDFA {
+                    vm.showToast("Strict DFA On — Run checks all transitions & symbols.", color: .orange)
+                } else {
+                    vm.showToast("Strict DFA Off — allows running partial DFAs.", color: Color(white: 0.25))
+                }
+            }) {
+                Image(systemName: vm.enforceStrictDFA ? "checkmark.seal.fill" : "checkmark.seal")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(vm.enforceStrictDFA ? .white : .orange)
+                    .frame(width: 52, height: 52)
+            }
+            .buttonStyle(.plain)
+            .glassEffect(
+                vm.enforceStrictDFA ? .regular.tint(.orange).interactive() : .regular.interactive(),
+                in: .circle
+            )
+            .accessibilityLabel("Strict DFA Mode")
+            .accessibilityValue(vm.enforceStrictDFA ? "On" : "Off")
+            .help("Toggle Strict DFA validation before Run")
+            
+            TextField("Test string (blank = ε)", text: $vm.testString)
+                .textFieldStyle(.plain)
+                .font(.title3)
+                .keyboardType(.asciiCapable)
+                .autocorrectionDisabled(true)
+                .textInputAutocapitalization(.never)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 14)
+                .frame(maxWidth: 360)
+                .glassEffect(.regular.interactive(), in: .capsule)
+            
+            let isRunning = vm.simulationStatus == .running
+            Button(action: {
+                if isRunning {
+                    vm.resetSimulation()
+                } else {
+                    Task {
+                        await vm.playSimulation()
+                    }
+                }
+            }) {
+                Label(
+                    isRunning ? "Stop" : "Run",
+                    systemImage: isRunning ? "stop.fill" : "play.fill"
+                )
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 14)
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.tint(isRunning ? .red : .green).interactive(), in: .capsule)
+            .animation(.easeInOut(duration: 0.2), value: isRunning)
+            
+            Spacer()
+            
+            if vm.isCanvasTransformed {
+                Button(action: {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                        vm.recenterCanvas()
+                    }
+                }) {
+                    Image(systemName: "scope")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 52, height: 52)
+                }
+                .buttonStyle(.plain)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .transition(.scale.combined(with: .opacity))
+                .accessibilityLabel("Recenter Canvas")
+                .help("Reset canvas view to origin")
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: vm.isCanvasTransformed)
+        .padding(.horizontal, 20)
+        .padding(.bottom, 16)
+    }
+    
+    private var compactBottomControls: some View {
+        HStack(spacing: 8) {
+            Button(action: {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    vm.enforceStrictDFA.toggle()
+                }
+                if vm.enforceStrictDFA {
+                    vm.showToast("Strict DFA On — Run checks all transitions & symbols.", color: .orange)
+                } else {
+                    vm.showToast("Strict DFA Off — allows running partial DFAs.", color: Color(white: 0.25))
+                }
+            }) {
+                Image(systemName: vm.enforceStrictDFA ? "checkmark.seal.fill" : "checkmark.seal")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(vm.enforceStrictDFA ? .white : .orange)
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            .glassEffect(
+                vm.enforceStrictDFA ? .regular.tint(.orange).interactive() : .regular.interactive(),
+                in: .circle
+            )
+            .accessibilityLabel("Strict DFA Mode")
+            .accessibilityValue(vm.enforceStrictDFA ? "On" : "Off")
+            
+            TextField("Test string (ε)", text: $vm.testString)
+                .textFieldStyle(.plain)
+                .font(.subheadline)
+                .keyboardType(.asciiCapable)
+                .autocorrectionDisabled(true)
+                .textInputAutocapitalization(.never)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity)
+                .glassEffect(.regular.interactive(), in: .capsule)
+            
+            let isRunning = vm.simulationStatus == .running
+            Button(action: {
+                if isRunning {
+                    vm.resetSimulation()
+                } else {
+                    Task {
+                        await vm.playSimulation()
+                    }
+                }
+            }) {
+                Label(
+                    isRunning ? "Stop" : "Run",
+                    systemImage: isRunning ? "stop.fill" : "play.fill"
+                )
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.tint(isRunning ? .red : .green).interactive(), in: .capsule)
+            .animation(.easeInOut(duration: 0.2), value: isRunning)
+            
+            if vm.isCanvasTransformed {
+                Button(action: {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                        vm.recenterCanvas()
+                    }
+                }) {
+                    Image(systemName: "scope")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .transition(.scale.combined(with: .opacity))
+                .accessibilityLabel("Recenter Canvas")
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: vm.isCanvasTransformed)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 10)
+    }
     
     private func boardArea(offset: CGSize, scale: CGFloat) -> some View {
         ZStack {

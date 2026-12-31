@@ -1,14 +1,31 @@
 import SwiftUI
 
 struct GameOverlayView: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    
     @ObservedObject private var gameManager: GameManager
     @StateObject private var vm = MachineViewModel() 
     @State private var isOverlayExpanded: Bool
+    private let initialMode: GameMode
     var initialSavedSolution: SavedDFASolution? = nil
     
+    private var isPhone: Bool {
+        UIDevice.current.userInterfaceIdiom == .phone
+    }
+    
+    private var isCompactPhonePortrait: Bool {
+        isPhone && horizontalSizeClass == .compact && verticalSizeClass == .regular
+    }
+    
+    private var isPhoneLandscape: Bool {
+        isPhone && verticalSizeClass == .compact
+    }
+    
     init(initialMode: GameMode = .campaign, savedSolutionToLoad: SavedDFASolution? = nil) {
-        let manager = GameManager.shared
-        manager.currentMode = initialMode
+        self.initialMode = initialMode
+        self.gameManager = GameManager.shared
+        self.initialSavedSolution = savedSolutionToLoad
         
         switch initialMode {
         case .blankCanvas:
@@ -16,9 +33,6 @@ struct GameOverlayView: View {
         case .campaign, .endlessAI:
             _isOverlayExpanded = State(initialValue: true)
         }
-        
-        self.gameManager = manager
-        self.initialSavedSolution = savedSolutionToLoad
     }
     
     
@@ -39,10 +53,11 @@ struct GameOverlayView: View {
         ZStack {
             
             MainCanvasView(vm: vm, onLoadSavedSolution: { solution in
-                gameManager.loadSavedSolution(solution, into: vm)
+                gameManager.resetTests()
                 withAnimation(.spring()) {
-                    isOverlayExpanded = true
+                    vm.appendDiagram(nodes: solution.nodes, transitions: solution.transitions)
                 }
+                vm.showToast("Added '\(solution.level.title)' diagram to canvas.", color: .indigo, duration: 2.5)
             })
                 .zIndex(0)
             
@@ -68,93 +83,284 @@ struct GameOverlayView: View {
             }
             
             if !isOverlayExpanded, !gameManager.isGeneratingAILevel, let level = gameManager.currentLevel, gameManager.currentMode != .blankCanvas {
-                VStack {
-                    HStack {
-                        
-                        VStack(alignment: .leading, spacing: 6) {
+                if isCompactPhonePortrait {
+                    VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 4) {
                             Text(level.ruleDescription)
-                                .font(.title2.weight(.semibold))
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(2)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             Text("Alphabet: Σ = { \(level.alphabet.map { String($0) }.joined(separator: ", ")) }")
-                                .font(.headline.monospaced().bold())
+                                .font(.caption.monospaced().bold())
                                 .foregroundColor(.blue)
+                                .lineLimit(1)
                         }
-                        .padding()
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
                         .background(Color(UIColor.systemBackground).opacity(0.9))
-                        .clipShape(RoundedRectangle(cornerRadius: 15))
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
                         .shadow(radius: 5)
-                        
-                        Spacer()
-                        
-                        
-                        if gameManager.currentMode == .campaign {
-                            Button(action: {
-                                withAnimation {
-                                    gameManager.drawSolution(into: vm)
-                                }
-                            }) {
-                                HStack {
-                                    Image(systemName: "pencil.and.outline")
-                                    Text("Auto-Draw DFA")
-                                }
-                                .font(.headline)
-                                .padding()
-                                .background(Color.orange)
-                                .foregroundColor(.white)
-                                .clipShape(Capsule())
-                                .shadow(radius: 5)
-                            }
-                        }
-                        
-                        
-                        if gameManager.currentMode == .endlessAI {
-
-                            Button(action: {
-                                Task {
-                                    withAnimation {
-                                        vm.clearCanvas()
-                                    }
-                                    await gameManager.presentNextAILevel()
-                                    withAnimation(.spring()) {
-                                        isOverlayExpanded = true
-                                    }
-                                }
-                            }) {
-                                HStack {
-                                    Image(systemName: allTestsPassed ? "arrow.right.circle.fill" : "forward.end.fill")
-                                    Text(allTestsPassed ? "Next Level" : "Skip Question")
-                                }
-                                .font(.headline)
-                                .padding()
-                                .background(allTestsPassed ? Color.green : Color.purple)
-                                .foregroundColor(.white)
-                                .clipShape(Capsule())
-                                .shadow(radius: 5)
-                            }
-                        }
-                        
-                        
-                        Button(action: {
+                        .onTapGesture {
                             withAnimation(.spring()) {
                                 isOverlayExpanded = true
                             }
-                        }) {
-                            HStack {
-                                Image(systemName: "questionmark.circle.fill")
-                                Text("Show Question")
-                            }
-                            .font(.headline)
-                            .padding()
-                            .background(Color.blue)
-                            .foregroundColor(.white)
-                            .clipShape(Capsule())
-                            .shadow(radius: 5)
                         }
+                        
+                        HStack(spacing: 8) {
+                            if gameManager.currentMode == .campaign {
+                                Button(action: {
+                                    withAnimation {
+                                        gameManager.drawSolution(into: vm)
+                                    }
+                                }) {
+                                    Label("Auto-Draw", systemImage: "pencil.and.outline")
+                                        .font(.subheadline.weight(.semibold))
+                                        .lineLimit(1)
+                                        .fixedSize(horizontal: true, vertical: false)
+                                        .padding(.horizontal, 14)
+                                        .padding(.vertical, 9)
+                                        .background(Color.orange)
+                                        .foregroundColor(.white)
+                                        .clipShape(Capsule())
+                                        .shadow(radius: 4)
+                                }
+                            }
+                            
+                            if gameManager.currentMode == .endlessAI {
+                                Button(action: {
+                                    Task {
+                                        withAnimation {
+                                            vm.clearCanvas()
+                                        }
+                                        await gameManager.presentNextAILevel()
+                                        withAnimation(.spring()) {
+                                            isOverlayExpanded = true
+                                        }
+                                    }
+                                }) {
+                                    Label(
+                                        allTestsPassed ? "Next" : "Skip",
+                                        systemImage: allTestsPassed ? "arrow.right.circle.fill" : "forward.end.fill"
+                                    )
+                                    .font(.subheadline.weight(.semibold))
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 9)
+                                    .background(allTestsPassed ? Color.green : Color.purple)
+                                    .foregroundColor(.white)
+                                    .clipShape(Capsule())
+                                    .shadow(radius: 4)
+                                }
+                            }
+                            
+                            Button(action: {
+                                withAnimation(.spring()) {
+                                    isOverlayExpanded = true
+                                }
+                            }) {
+                                Label("Question", systemImage: "questionmark.circle.fill")
+                                    .font(.subheadline.weight(.semibold))
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 9)
+                                    .background(Color.blue)
+                                    .foregroundColor(.white)
+                                    .clipShape(Capsule())
+                                    .shadow(radius: 4)
+                            }
+                            
+                            Spacer()
+                        }
+                        Spacer()
                     }
-                    .padding()
-                    .padding(.top, 80)
-                    Spacer()
+                    .padding(.horizontal, 12)
+                    .padding(.top, 56)
+                    .zIndex(1)
+                } else if isPhoneLandscape {
+                    VStack {
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(level.ruleDescription)
+                                    .font(.subheadline.weight(.semibold))
+                                    .lineLimit(1)
+                                Text("Σ = { \(level.alphabet.map { String($0) }.joined(separator: ", ")) }")
+                                    .font(.caption.monospaced().bold())
+                                    .foregroundColor(.blue)
+                                    .lineLimit(1)
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(Color(UIColor.systemBackground).opacity(0.9))
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .shadow(radius: 4)
+                            .onTapGesture {
+                                withAnimation(.spring()) {
+                                    isOverlayExpanded = true
+                                }
+                            }
+                            
+                            Spacer(minLength: 4)
+                            
+                            if gameManager.currentMode == .campaign {
+                                Button(action: {
+                                    withAnimation {
+                                        gameManager.drawSolution(into: vm)
+                                    }
+                                }) {
+                                    Label("Auto-Draw", systemImage: "pencil.and.outline")
+                                        .font(.subheadline.weight(.semibold))
+                                        .lineLimit(1)
+                                        .fixedSize(horizontal: true, vertical: false)
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 8)
+                                        .background(Color.orange)
+                                        .foregroundColor(.white)
+                                        .clipShape(Capsule())
+                                        .shadow(radius: 4)
+                                }
+                            }
+                            
+                            if gameManager.currentMode == .endlessAI {
+                                Button(action: {
+                                    Task {
+                                        withAnimation {
+                                            vm.clearCanvas()
+                                        }
+                                        await gameManager.presentNextAILevel()
+                                        withAnimation(.spring()) {
+                                            isOverlayExpanded = true
+                                        }
+                                    }
+                                }) {
+                                    Label(
+                                        allTestsPassed ? "Next" : "Skip",
+                                        systemImage: allTestsPassed ? "arrow.right.circle.fill" : "forward.end.fill"
+                                    )
+                                    .font(.subheadline.weight(.semibold))
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 8)
+                                    .background(allTestsPassed ? Color.green : Color.purple)
+                                    .foregroundColor(.white)
+                                    .clipShape(Capsule())
+                                    .shadow(radius: 4)
+                                }
+                            }
+                            
+                            Button(action: {
+                                withAnimation(.spring()) {
+                                    isOverlayExpanded = true
+                                }
+                            }) {
+                                Label("Question", systemImage: "questionmark.circle.fill")
+                                    .font(.subheadline.weight(.semibold))
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 8)
+                                    .background(Color.blue)
+                                    .foregroundColor(.white)
+                                    .clipShape(Capsule())
+                                    .shadow(radius: 4)
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.top, 58)
+                        Spacer()
+                    }
+                    .zIndex(1)
+                } else {
+                    VStack {
+                        HStack {
+                            
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(level.ruleDescription)
+                                    .font(.title2.weight(.semibold))
+                                Text("Alphabet: Σ = { \(level.alphabet.map { String($0) }.joined(separator: ", ")) }")
+                                    .font(.headline.monospaced().bold())
+                                    .foregroundColor(.blue)
+                            }
+                            .padding()
+                            .background(Color(UIColor.systemBackground).opacity(0.9))
+                            .clipShape(RoundedRectangle(cornerRadius: 15))
+                            .shadow(radius: 5)
+                            
+                            Spacer()
+                            
+                            
+                            if gameManager.currentMode == .campaign {
+                                Button(action: {
+                                    withAnimation {
+                                        gameManager.drawSolution(into: vm)
+                                    }
+                                }) {
+                                    HStack {
+                                        Image(systemName: "pencil.and.outline")
+                                        Text("Auto-Draw DFA")
+                                    }
+                                    .font(.headline)
+                                    .padding()
+                                    .background(Color.orange)
+                                    .foregroundColor(.white)
+                                    .clipShape(Capsule())
+                                    .shadow(radius: 5)
+                                }
+                            }
+                            
+                            
+                            if gameManager.currentMode == .endlessAI {
+
+                                Button(action: {
+                                    Task {
+                                        withAnimation {
+                                            vm.clearCanvas()
+                                        }
+                                        await gameManager.presentNextAILevel()
+                                        withAnimation(.spring()) {
+                                            isOverlayExpanded = true
+                                        }
+                                    }
+                                }) {
+                                    HStack {
+                                        Image(systemName: allTestsPassed ? "arrow.right.circle.fill" : "forward.end.fill")
+                                        Text(allTestsPassed ? "Next Level" : "Skip Question")
+                                    }
+                                    .font(.headline)
+                                    .padding()
+                                    .background(allTestsPassed ? Color.green : Color.purple)
+                                    .foregroundColor(.white)
+                                    .clipShape(Capsule())
+                                    .shadow(radius: 5)
+                                }
+                            }
+                            
+                            
+                            Button(action: {
+                                withAnimation(.spring()) {
+                                    isOverlayExpanded = true
+                                }
+                            }) {
+                                HStack {
+                                    Image(systemName: "questionmark.circle.fill")
+                                    Text("Show Question")
+                                }
+                                .font(.headline)
+                                .padding()
+                                .background(Color.blue)
+                                .foregroundColor(.white)
+                                .clipShape(Capsule())
+                                .shadow(radius: 5)
+                            }
+                        }
+                        .padding()
+                        .padding(.top, 80)
+                        Spacer()
+                    }
+                    .zIndex(1)
                 }
-                .zIndex(1)
             }
             
             
@@ -434,11 +640,12 @@ struct GameOverlayView: View {
                         }
                     }
                 }
-                .padding(30)
+                .padding(isPhone ? (isCompactPhonePortrait ? 20 : 24) : 30)
                 .background(Color(UIColor.systemBackground))
                 .clipShape(RoundedRectangle(cornerRadius: 25))
                 .shadow(radius: 20)
-                .padding(40)
+                .padding(isPhone ? (isCompactPhonePortrait ? 20 : 24) : 40)
+                .modifier(PhoneScrollableCardModifier(isPhone: isPhone))
                 .zIndex(3)
                 .transition(.scale.combined(with: .opacity))
             }
@@ -478,6 +685,7 @@ struct GameOverlayView: View {
                 return
             }
             
+            gameManager.currentMode = initialMode
             vm.clearCanvas()
             gameManager.resetTests()
             
@@ -530,5 +738,21 @@ struct TestStringRow: View {
             }
         }
         .frame(width: 150)
+    }
+}
+
+private struct PhoneScrollableCardModifier: ViewModifier {
+    let isPhone: Bool
+    
+    func body(content: Content) -> some View {
+        if isPhone {
+            ScrollView {
+                content
+            }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
+        } else {
+            content
+        }
     }
 }

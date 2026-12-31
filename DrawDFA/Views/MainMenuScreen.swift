@@ -1,78 +1,44 @@
 import SwiftUI
 
 struct MainMenuScreen: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    
     @State private var navigateToGame = false
     @State private var selectedMode: GameMode = .campaign
     @State private var showingSavedSolutions = false
     @State private var solutionToLoad: SavedDFASolution? = nil
+    
+    private var isPhone: Bool {
+        UIDevice.current.userInterfaceIdiom == .phone
+    }
+    
+    private var isCompactPhonePortrait: Bool {
+        isPhone && horizontalSizeClass == .compact && verticalSizeClass == .regular
+    }
     
     var body: some View {
         NavigationStack {
             ZStack {
                 Color(UIColor.systemBackground).ignoresSafeArea()
                 
-                VStack(spacing: 35) {
-                    VStack(spacing: 10) {
-                        Image(systemName: "point.3.connected.trianglepath.dotted")
-                            .font(.system(size: 80))
-                            .foregroundColor(.indigo)
-                        Text("Draw DFA")
-                            .font(.largeTitle.bold())
-                        
-                        Text("Master Automata Theory")
-                            .font(.title3)
-                            .foregroundColor(.secondary)
+                if isPhone {
+                    ScrollView {
+                        menuContent(isCompact: isCompactPhonePortrait)
+                            .frame(maxWidth: isCompactPhonePortrait ? .infinity : 520)
+                            .padding(.vertical, isCompactPhonePortrait ? 24 : 20)
+                            .frame(maxWidth: .infinity)
                     }
-                    .padding(.bottom, 20)
-                    
-                    VStack(spacing: 16) {
-                        MenuButton(
-                            title: "Campaign Mode (Demo Mode)",
-                            subtitle: "Play 3 handcrafted DFA puzzles",
-                            icon: "flag.checkered",
-                            color: .blue
-                        ) {
-                            solutionToLoad = nil
-                            selectedMode = .campaign
-                            navigateToGame = true
-                        }
-                        
-                        MenuButton(
-                            title: "Endless AI Mode",
-                            subtitle: "Infinite generated puzzles",
-                            icon: "infinity",
-                            color: .purple
-                        ) {
-                            solutionToLoad = nil
-                            selectedMode = .endlessAI
-                            navigateToGame = true
-                        }
-                        
-                        MenuButton(
-                            title: "Blank Canvas",
-                            subtitle: "Test your own machines freely",
-                            icon: "square.dashed",
-                            color: .orange
-                        ) {
-                            solutionToLoad = nil
-                            selectedMode = .blankCanvas
-                            navigateToGame = true
-                        }
-                        
-                        MenuButton(
-                            title: "Saved Solutions",
-                            subtitle: "Review your past solved DFA diagrams",
-                            icon: "bookmark.fill",
-                            color: .teal
-                        ) {
-                            showingSavedSolutions = true
-                        }
-                    }
-                    .padding(.horizontal, 40)
+                    .scrollIndicators(.hidden)
+                } else {
+                    menuContent(isCompact: false)
                 }
             }
             .sheet(isPresented: $showingSavedSolutions) {
-                SavedSolutionsView { solution in
+                SavedSolutionsView(
+                    loadButtonTitle: "Load Puzzle",
+                    infoBannerText: "Opening a puzzle loads its question and diagram. Tapping Next or Skip afterwards moves to a new Endless AI puzzle — reopen Saved Solutions to pick another."
+                ) { solution in
                     self.solutionToLoad = solution
                     let isCampaign = solution.level.referenceDFA == nil && (0...2).contains(solution.level.id)
                     self.selectedMode = isCampaign ? .campaign : .endlessAI
@@ -85,6 +51,73 @@ struct MainMenuScreen: View {
             }
         }
     }
+    
+    @ViewBuilder
+    private func menuContent(isCompact: Bool) -> some View {
+        VStack(spacing: isCompact ? 20 : 35) {
+            VStack(spacing: isCompact ? 8 : 10) {
+                Image(systemName: "point.3.connected.trianglepath.dotted")
+                    .font(.system(size: isCompact ? 56 : 80))
+                    .foregroundColor(.indigo)
+                Text("Draw DFA")
+                    .font(.largeTitle.bold())
+                
+                Text("Master Automata Theory")
+                    .font(isCompact ? .headline : .title3)
+                    .foregroundColor(.secondary)
+            }
+            .padding(.bottom, isCompact ? 8 : 20)
+            
+            VStack(spacing: isCompact ? 12 : 16) {
+                MenuButton(
+                    title: "Campaign Mode (Demo Mode)",
+                    subtitle: "Play 3 handcrafted DFA puzzles",
+                    icon: "flag.checkered",
+                    color: .blue,
+                    isCompact: isCompact
+                ) {
+                    solutionToLoad = nil
+                    selectedMode = .campaign
+                    navigateToGame = true
+                }
+                
+                MenuButton(
+                    title: "Endless AI Mode",
+                    subtitle: "Infinite generated puzzles",
+                    icon: "infinity",
+                    color: .purple,
+                    isCompact: isCompact
+                ) {
+                    solutionToLoad = nil
+                    selectedMode = .endlessAI
+                    navigateToGame = true
+                }
+                
+                MenuButton(
+                    title: "Blank Canvas",
+                    subtitle: "Test your own machines freely",
+                    icon: "square.dashed",
+                    color: .orange,
+                    isCompact: isCompact
+                ) {
+                    solutionToLoad = nil
+                    selectedMode = .blankCanvas
+                    navigateToGame = true
+                }
+                
+                MenuButton(
+                    title: "Saved Solutions",
+                    subtitle: "Review your past solved DFA diagrams",
+                    icon: "bookmark.fill",
+                    color: .teal,
+                    isCompact: isCompact
+                ) {
+                    showingSavedSolutions = true
+                }
+            }
+            .padding(.horizontal, isCompact ? 20 : 40)
+        }
+    }
 }
 
 struct MenuButton: View {
@@ -92,24 +125,28 @@ struct MenuButton: View {
     let subtitle: String
     let icon: String
     let color: Color
+    var isCompact: Bool = false
     let action: () -> Void
     
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 20) {
+            HStack(spacing: isCompact ? 14 : 20) {
                 Image(systemName: icon)
-                    .font(.system(size: 30))
+                    .font(.system(size: isCompact ? 24 : 30))
                     .foregroundColor(color)
-                    .frame(width: 40)
+                    .frame(width: isCompact ? 32 : 40)
                 
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: isCompact ? 3 : 5) {
                     Text(title)
-                        .font(.title2.bold())
+                        .font(isCompact ? .headline.bold() : .title2.bold())
                         .foregroundColor(.primary)
+                        .lineLimit(isCompact ? 1 : nil)
+                        .minimumScaleFactor(isCompact ? 0.82 : 1.0)
                     
                     Text(subtitle)
-                        .font(.subheadline)
+                        .font(isCompact ? .caption : .subheadline)
                         .foregroundColor(.secondary)
+                        .lineLimit(isCompact ? 2 : nil)
                 }
                 
                 Spacer()
@@ -117,7 +154,7 @@ struct MenuButton: View {
                 Image(systemName: "chevron.right")
                     .foregroundColor(.gray)
             }
-            .padding(20)
+            .padding(isCompact ? 16 : 20)
             .background(Color(UIColor.secondarySystemBackground))
             .clipShape(RoundedRectangle(cornerRadius: 20))
             .shadow(color: Color.black.opacity(0.1), radius: 10, x: 0, y: 5)
