@@ -12,9 +12,44 @@ class MachineViewModel: ObservableObject {
     @Published var remainingInputString: String = ""
     @Published var testString: String = ""
     
+    nonisolated static let minCanvasScale: CGFloat = 0.4
+    nonisolated static let maxCanvasScale: CGFloat = 2.5
+    
     @Published var enforceStrictDFA: Bool = false
     @Published var toastMessage: String? = nil
     @Published var toastColor: Color = .red
+    @Published var canvasOffset: CGSize = .zero
+    @Published var canvasScale: CGFloat = 1.0
+    
+    var isCanvasTransformed: Bool {
+        canvasOffset != .zero || abs(canvasScale - 1.0) > 0.001
+    }
+    
+    nonisolated static func clampCanvasScale(_ scale: CGFloat) -> CGFloat {
+        min(max(scale, minCanvasScale), maxCanvasScale)
+    }
+    
+    nonisolated static func screenToWorld(_ point: CGPoint, offset: CGSize, scale: CGFloat) -> CGPoint {
+        let safeScale = max(scale, 0.001)
+        return CGPoint(
+            x: (point.x - offset.width) / safeScale,
+            y: (point.y - offset.height) / safeScale
+        )
+    }
+    
+    /// Adjusts camera offset so `anchor` in screen coordinates stays pinned over the same world point while zooming.
+    nonisolated static func zoomedOffset(
+        from currentOffset: CGSize,
+        currentScale: CGFloat,
+        newScale: CGFloat,
+        anchor: CGPoint
+    ) -> CGSize {
+        let worldAnchor = screenToWorld(anchor, offset: currentOffset, scale: currentScale)
+        return CGSize(
+            width: anchor.x - worldAnchor.x * newScale,
+            height: anchor.y - worldAnchor.y * newScale
+        )
+    }
     
     private var nodeCounter = 0
     private var autoResetTask: Task<Void, Never>?
@@ -42,12 +77,19 @@ class MachineViewModel: ObservableObject {
         nodeCounter += 1
     }
     
+    func recenterCanvas() {
+        canvasOffset = .zero
+        canvasScale = 1.0
+    }
+    
     func clearCanvas() {
         nodes.removeAll()
         transitions.removeAll()
         nodeCounter = 0
         drawStartNodeID = nil
         currentDragLocation = nil
+        canvasOffset = .zero
+        canvasScale = 1.0
         resetSimulation()
     }
     

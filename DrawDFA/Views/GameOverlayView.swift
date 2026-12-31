@@ -67,7 +67,7 @@ struct GameOverlayView: View {
                 .zIndex(2)
             }
             
-            if !isOverlayExpanded, let level = gameManager.currentLevel, gameManager.currentMode != .blankCanvas {
+            if !isOverlayExpanded, !gameManager.isGeneratingAILevel, let level = gameManager.currentLevel, gameManager.currentMode != .blankCanvas {
                 VStack {
                     HStack {
                         
@@ -158,7 +158,7 @@ struct GameOverlayView: View {
             }
             
             
-            if isOverlayExpanded, let level = gameManager.currentLevel, gameManager.currentMode != .blankCanvas {
+            if isOverlayExpanded, !gameManager.isGeneratingAILevel, let level = gameManager.currentLevel, gameManager.currentMode != .blankCanvas {
                 Color.black.opacity(0.4)
                     .ignoresSafeArea()
                     .zIndex(2)

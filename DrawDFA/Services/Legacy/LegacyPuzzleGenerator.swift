@@ -4,7 +4,6 @@ import Foundation
 import FoundationModels
 
 /// Legacy pre-Stage-6 structured output schema preserved behind `GameManager.useLegacyPuzzleGenerator`.
-@available(iOS 26.0, *)
 @Generable
 struct AIDFALevel {
     @Guide(description: "A short, catchy title for the question")
@@ -69,37 +68,35 @@ final class LegacyPuzzleGenerator {
         let exclusionText = recentPuzzles.isEmpty ? "None" : recentPuzzles.map { "• \($0)" }.joined(separator: "\n")
 
         #if canImport(FoundationModels)
-        if #available(iOS 26.0, *) {
-            if SystemLanguageModel.default.availability == .available {
-                do {
-                    let categoryText = selectedCategory ?? "Choose a creative regular-language pattern: substring containment, forbidden sequence, lexical ordering, alternation, or boundary matching."
-                    let session = LanguageModelSession {
-                        "You are an expert puzzle game designer and theoretical computer scientist creating Deterministic Finite Automaton (DFA) logic puzzles."
-                        "The DFA alphabet for this puzzle is strictly: \(alphabetDisplay). Every string and regex MUST use ONLY symbols from \(alphabetDisplay)."
-                        "PATTERN FOCUS: \(categoryText)"
-                        "AVOID REPETITION: Do NOT generate anything similar to these recent puzzles:\n\(exclusionText)"
-                        "The rule MUST define a REGULAR language solvable by a finite state machine."
-                        "DO NOT propose non-regular languages like equal symbol counts, palindromes, or a^n b^n / 0^n 1^n. Those are impossible for a DFA."
-                        "You MUST generate: 1) question title, 2) player-facing rule over \(alphabetDisplay), 3) standard anchored regexPattern (^...$) using symbols from \(alphabetCharClass), 4) step-by-step proof, 5) 3 unique passing strings matching regex, 6) 3 unique failing strings not matching regex."
-                    }
-
-                    let response = try await session.respond(
-                        to: "Generate a fresh, unambiguous DFA logic puzzle over \(alphabetDisplay) with an anchored regexPattern and candidate test cases.",
-                        generating: AIDFALevel.self
-                    )
-
-                    let aiLevel = response.content
-                    draftTitle = aiLevel.title
-                    draftRule = aiLevel.ruleDescription
-                    draftRegex = aiLevel.regexPattern
-                    draftPassing = aiLevel.passingStrings
-                    draftFailing = aiLevel.failingStrings
-                } catch {
-                    print("On-Device AI Draft Failed: \(error.localizedDescription)")
+        if SystemLanguageModel.default.availability == .available {
+            do {
+                let categoryText = selectedCategory ?? "Choose a creative regular-language pattern: substring containment, forbidden sequence, lexical ordering, alternation, or boundary matching."
+                let session = LanguageModelSession {
+                    "You are an expert puzzle game designer and theoretical computer scientist creating Deterministic Finite Automaton (DFA) logic puzzles."
+                    "The DFA alphabet for this puzzle is strictly: \(alphabetDisplay). Every string and regex MUST use ONLY symbols from \(alphabetDisplay)."
+                    "PATTERN FOCUS: \(categoryText)"
+                    "AVOID REPETITION: Do NOT generate anything similar to these recent puzzles:\n\(exclusionText)"
+                    "The rule MUST define a REGULAR language solvable by a finite state machine."
+                    "DO NOT propose non-regular languages like equal symbol counts, palindromes, or a^n b^n / 0^n 1^n. Those are impossible for a DFA."
+                    "You MUST generate: 1) question title, 2) player-facing rule over \(alphabetDisplay), 3) standard anchored regexPattern (^...$) using symbols from \(alphabetCharClass), 4) step-by-step proof, 5) 3 unique passing strings matching regex, 6) 3 unique failing strings not matching regex."
                 }
-            } else {
-                print("SystemLanguageModel not currently available on device.")
+
+                let response = try await session.respond(
+                    to: "Generate a fresh, unambiguous DFA logic puzzle over \(alphabetDisplay) with an anchored regexPattern and candidate test cases.",
+                    generating: AIDFALevel.self
+                )
+
+                let aiLevel = response.content
+                draftTitle = aiLevel.title
+                draftRule = aiLevel.ruleDescription
+                draftRegex = aiLevel.regexPattern
+                draftPassing = aiLevel.passingStrings
+                draftFailing = aiLevel.failingStrings
+            } catch {
+                print("On-Device AI Draft Failed: \(error.localizedDescription)")
             }
+        } else {
+            print("SystemLanguageModel not currently available on device.")
         }
         #endif
 

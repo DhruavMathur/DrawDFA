@@ -146,6 +146,7 @@ class GameManager: ObservableObject {
             self.isGeneratingAILevel = false
             print("✅ Displaying Level from buffer: \(nextLevel.title)")
         } else {
+            self.currentLevel = nil
             isGeneratingAILevel = true
             let generated = await generateSingleLevel()
             self.currentLevel = generated
@@ -531,6 +532,7 @@ class GameManager: ObservableObject {
         vm.nodes = solution.nodes
         vm.transitions = solution.transitions
         vm.syncNodeCounter()
+        vm.recenterCanvas()
         print("📂 Loaded saved solution '\(solution.level.title)' onto canvas (mode: \(currentMode.rawValue))")
     }
 }

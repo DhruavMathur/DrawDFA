@@ -10,10 +10,43 @@ struct MainCanvasView: View {
     @State private var transitionSymbolParam: String = ""
     
     
+    private struct PinchState {
+        var magnification: CGFloat = 1.0
+        var anchor: CGPoint? = nil
+    }
+    
     @State private var isDrawModeEnabled = false
     @State private var showingInfoSheet = false
     @State private var showingSavedSolutionsSheet = false
     @State private var editingTransition: EditingTransitionRef? = nil
+    @GestureState private var activePanDelta: CGSize = .zero
+    @GestureState private var pinchState = PinchState()
+    
+    private var currentTransform: (offset: CGSize, scale: CGFloat) {
+        guard let anchor = pinchState.anchor else {
+            return (
+                CGSize(
+                    width: vm.canvasOffset.width + activePanDelta.width,
+                    height: vm.canvasOffset.height + activePanDelta.height
+                ),
+                vm.canvasScale
+            )
+        }
+        let clampedScale = MachineViewModel.clampCanvasScale(vm.canvasScale * pinchState.magnification)
+        let zoomed = MachineViewModel.zoomedOffset(
+            from: vm.canvasOffset,
+            currentScale: vm.canvasScale,
+            newScale: clampedScale,
+            anchor: anchor
+        )
+        return (
+            CGSize(
+                width: zoomed.width + activePanDelta.width,
+                height: zoomed.height + activePanDelta.height
+            ),
+            clampedScale
+        )
+    }
     
     var onLoadSavedSolution: ((SavedDFASolution) -> Void)? = nil
     
@@ -28,15 +61,63 @@ struct MainCanvasView: View {
             backgroundGlow
             
             // MARK: - The Canvas Board
-            boardArea
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color(white: 0.1).opacity(0.1))
-                .onTapGesture { location in
-                    guard vm.simulationStatus != .running else { return }
-                    withAnimation(.spring()) {
-                        vm.addNode(at: location)
+            GeometryReader { proxy in
+                let transform = currentTransform
+                boardArea(offset: transform.offset, scale: transform.scale)
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                    .background(Color(white: 0.1).opacity(0.1))
+                    .contentShape(Rectangle())
+                    .clipped()
+                    .onTapGesture { location in
+                        guard vm.simulationStatus != .running else { return }
+                        let worldPoint = MachineViewModel.screenToWorld(
+                            location,
+                            offset: transform.offset,
+                            scale: transform.scale
+                        )
+                        withAnimation(.spring()) {
+                            vm.addNode(at: worldPoint)
+                        }
                     }
-                }
+                    .gesture(
+                        DragGesture(minimumDistance: 6)
+                            .updating($activePanDelta) { value, state, _ in
+                                state = value.translation
+                            }
+                            .onEnded { value in
+                                vm.canvasOffset.width += value.translation.width
+                                vm.canvasOffset.height += value.translation.height
+                            }
+                    )
+                    .simultaneousGesture(
+                        MagnifyGesture()
+                            .updating($pinchState) { value, state, _ in
+                                let anchor = CGPoint(
+                                    x: value.startAnchor.x * proxy.size.width,
+                                    y: value.startAnchor.y * proxy.size.height
+                                )
+                                state = PinchState(magnification: value.magnification, anchor: anchor)
+                            }
+                            .onEnded { value in
+                                let anchor = CGPoint(
+                                    x: value.startAnchor.x * proxy.size.width,
+                                    y: value.startAnchor.y * proxy.size.height
+                                )
+                                let newScale = MachineViewModel.clampCanvasScale(vm.canvasScale * value.magnification)
+                                vm.canvasOffset = MachineViewModel.zoomedOffset(
+                                    from: vm.canvasOffset,
+                                    currentScale: vm.canvasScale,
+                                    newScale: newScale,
+                                    anchor: anchor
+                                )
+                                vm.canvasScale = newScale
+                            }
+                    )
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            
+            // MARK: - Pinned Status & Toast Pills
+            statusOverlays
             
             // MARK: - Top Dashboard
             VStack {
@@ -180,7 +261,26 @@ struct MainCanvasView: View {
                     .animation(.easeInOut(duration: 0.2), value: isRunning)
                     
                     Spacer()
+                    
+                    if vm.isCanvasTransformed {
+                        Button(action: {
+                            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                                vm.recenterCanvas()
+                            }
+                        }) {
+                            Image(systemName: "scope")
+                                .font(.title3.weight(.semibold))
+                                .foregroundStyle(Color.accentColor)
+                                .frame(width: 52, height: 52)
+                        }
+                        .buttonStyle(.plain)
+                        .glassEffect(.regular.interactive(), in: .circle)
+                        .transition(.scale.combined(with: .opacity))
+                        .accessibilityLabel("Recenter Canvas")
+                        .help("Reset canvas view to origin")
+                    }
                 }
+                .animation(.easeInOut(duration: 0.2), value: vm.isCanvasTransformed)
                 .padding(.horizontal, 20)
                 .padding(.bottom, 16)
             }
@@ -226,72 +326,81 @@ struct MainCanvasView: View {
     
     // MARK: - Subviews
     
-    private var boardArea: some View {
+    private func boardArea(offset: CGSize, scale: CGFloat) -> some View {
         ZStack {
+            InfiniteDotGridView(offset: offset, scale: scale)
             
-            ForEach(vm.transitions) { transition in
-                TransitionEdgeView(transition: transition, vm: vm) { id in
-                    editingTransition = EditingTransitionRef(id: id)
+            ZStack {
+                ForEach(vm.transitions) { transition in
+                    TransitionEdgeView(transition: transition, vm: vm) { id in
+                        editingTransition = EditingTransitionRef(id: id)
+                    }
+                }
+                
+                if let startNodeID = vm.drawStartNodeID,
+                   let startNode = vm.nodes.first(where: { $0.id == startNodeID }),
+                   let currentLoc = vm.currentDragLocation {
+                    Path { path in
+                        path.move(to: startNode.position)
+                        path.addLine(to: currentLoc)
+                    }
+                    .stroke(Color.gray.opacity(0.5), style: StrokeStyle(lineWidth: 3, dash: [10]))
+                }
+                
+                ForEach(vm.nodes) { node in
+                    StateNodeView(node: node, vm: vm, isDrawMode: isDrawModeEnabled, onDrawEdge: { startID, endID in
+                        self.pendingTransitionStart = startID
+                        self.pendingTransitionEnd = endID
+                        self.transitionSymbolParam = "0"
+                        self.showingSymbolAlert = true
+                    })
                 }
             }
-            
-            
-            if let startNodeID = vm.drawStartNodeID,
-               let startNode = vm.nodes.first(where: { $0.id == startNodeID }),
-               let currentLoc = vm.currentDragLocation {
-                Path { path in
-                    path.move(to: startNode.position)
-                    path.addLine(to: currentLoc)
-                }
-                .stroke(Color.gray.opacity(0.5), style: StrokeStyle(lineWidth: 3, dash: [10]))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .scaleEffect(scale, anchor: .topLeading)
+            .offset(offset)
+        }
+    }
+    
+    @ViewBuilder
+    private var statusOverlays: some View {
+        if vm.simulationStatus == .running {
+            VStack {
+                Spacer()
+                Text("Reading: \(vm.remainingInputString)")
+                    .font(.headline)
+                    .padding()
+                    .background(.ultraThinMaterial)
+                    .clipShape(Capsule())
+                    .padding(.bottom, 120)
             }
-            
-            
-            ForEach(vm.nodes) { node in
-                StateNodeView(node: node, vm: vm, isDrawMode: isDrawModeEnabled, onDrawEdge: { startID, endID in
-                    self.pendingTransitionStart = startID
-                    self.pendingTransitionEnd = endID
-                    self.transitionSymbolParam = "0"
-                    self.showingSymbolAlert = true
-                })
+            .allowsHitTesting(false)
+        } else if case .failure(let reason) = vm.simulationStatus {
+            VStack {
+                Spacer()
+                Text("Crashed: \(reason)")
+                    .font(.headline)
+                    .foregroundColor(.white)
+                    .padding()
+                    .background(Color.red.opacity(0.8))
+                    .clipShape(Capsule())
+                    .padding(.bottom, 120)
             }
-            
-            
-            if vm.simulationStatus == .running {
-                VStack {
-                    Spacer()
-                    Text("Reading: \(vm.remainingInputString)")
-                        .font(.headline)
-                        .padding()
-                        .background(.ultraThinMaterial)
-                        .clipShape(Capsule())
-                        .padding(.bottom, 120)
-                }
-            } else if case .failure(let reason) = vm.simulationStatus {
-                VStack {
-                    Spacer()
-                    Text("Crashed: \(reason)")
-                        .font(.headline)
-                        .foregroundColor(.white)
-                        .padding()
-                        .background(Color.red.opacity(0.8))
-                        .clipShape(Capsule())
-                        .padding(.bottom, 120)
-                }
-            } else if let toast = vm.toastMessage {
-                VStack {
-                    Spacer()
-                    Text(toast)
-                        .font(.headline)
-                        .foregroundColor(.white)
-                        .padding()
-                        .background(vm.toastColor.opacity(0.92))
-                        .clipShape(Capsule())
-                        .shadow(radius: 10)
-                        .padding(.bottom, 120)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
+            .allowsHitTesting(false)
+        } else if let toast = vm.toastMessage {
+            VStack {
+                Spacer()
+                Text(toast)
+                    .font(.headline)
+                    .foregroundColor(.white)
+                    .padding()
+                    .background(vm.toastColor.opacity(0.92))
+                    .clipShape(Capsule())
+                    .shadow(radius: 10)
+                    .padding(.bottom, 120)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+            .allowsHitTesting(false)
         }
     }
     
@@ -309,6 +418,46 @@ struct MainCanvasView: View {
     }
 }
 
+// MARK: - Infinite Dot Grid Background
+struct InfiniteDotGridView: View {
+    let offset: CGSize
+    var scale: CGFloat = 1.0
+    var spacing: CGFloat = 32
+    var dotRadius: CGFloat = 1.5
+    
+    var body: some View {
+        Canvas { context, size in
+            let scaledSpacing = max(8, spacing * scale)
+            let scaledRadius = max(0.8, dotRadius * scale)
+            let remX = offset.width.truncatingRemainder(dividingBy: scaledSpacing)
+            let remY = offset.height.truncatingRemainder(dividingBy: scaledSpacing)
+            let startX = remX < 0 ? remX + scaledSpacing : remX
+            let startY = remY < 0 ? remY + scaledSpacing : remY
+            
+            let dotColor = Color.primary.opacity(0.14)
+            var dotsPath = Path()
+            var y = startY - scaledSpacing
+            while y <= size.height + scaledSpacing {
+                var x = startX - scaledSpacing
+                while x <= size.width + scaledSpacing {
+                    let rect = CGRect(
+                        x: x - scaledRadius,
+                        y: y - scaledRadius,
+                        width: scaledRadius * 2,
+                        height: scaledRadius * 2
+                    )
+                    dotsPath.addEllipse(in: rect)
+                    x += scaledSpacing
+                }
+                y += scaledSpacing
+            }
+            context.fill(dotsPath, with: .color(dotColor))
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 // MARK: - Help Instructions View
 struct HelpInstructionsView: View {
     @Environment(\.dismiss) var dismiss
@@ -317,7 +466,8 @@ struct HelpInstructionsView: View {
         NavigationStack {
             List {
                 Section(header: Text("Canvas Controls")) {
-                    InstructionRow(icon: "plus.circle", title: "Add a Node", desc: "Tap anywhere on the empty gray canvas to create a new State Node.")
+                    InstructionRow(icon: "plus.circle", title: "Add a Node", desc: "Tap anywhere on the empty canvas to create a new State Node.")
+                    InstructionRow(icon: "hand.draw", title: "Pan & Zoom Canvas", desc: "Drag on the empty dot grid to pan, and pinch with two fingers to zoom in or out. Tap the Recenter icon in the bottom-right to reset the view.")
                     InstructionRow(icon: "hand.tap", title: "Select Start/Accept", desc: "Tap a node once to set it as the START state. Double-tap to toggle it as an ACCEPTING state.")
                     InstructionRow(icon: "arrow.up.and.down.and.arrow.left.and.right", title: "Move Nodes", desc: "Turn OFF Draw Mode, then drag any node to move it freely around the board.")
                 }
@@ -394,29 +544,6 @@ struct StateNodeView: View {
     
     var body: some View {
         ZStack {
-            
-            if node.isStartState {
-                HStack(spacing: 0) {
-                    Text("START")
-                        .font(.caption.bold())
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Color.primary)
-                        .foregroundColor(Color(UIColor.systemBackground))
-                        .clipShape(Capsule())
-                    
-                    Rectangle()
-                        .fill(Color.primary)
-                        .frame(width: 15, height: 4)
-                    
-                    Image(systemName: "arrowtriangle.right.fill")
-                        .resizable()
-                        .frame(width: 14, height: 16)
-                        .foregroundColor(.primary)
-                }
-                .offset(x: -75)
-            }
-            
             Circle()
                 .fill(isActive ? Color.yellow : Color.blue)
                 .frame(width: 60, height: 60)
@@ -432,7 +559,8 @@ struct StateNodeView: View {
                 .font(.headline)
                 .foregroundColor(.white)
         }
-        .position(node.position)
+        .frame(width: 70, height: 70)
+        .contentShape(Circle())
         .onTapGesture(count: 2) {
             guard vm.simulationStatus != .running else { return }
             vm.toggleAcceptingState(for: node.id)
@@ -441,30 +569,6 @@ struct StateNodeView: View {
             guard vm.simulationStatus != .running else { return }
             vm.setStartState(to: node.id)
         }
-        .gesture(
-            DragGesture(minimumDistance: 10)
-                .onChanged { value in
-                    guard vm.simulationStatus != .running else { return }
-                    if isDrawMode {
-                        vm.drawStartNodeID = node.id
-                        vm.currentDragLocation = value.location
-                    } else {
-                        
-                        vm.moveNode(id: node.id, to: value.location)
-                    }
-                }
-                .onEnded { value in
-                    guard vm.simulationStatus != .running else { return }
-                    if isDrawMode {
-                        
-                        if let targetNode = vm.nodes.first(where: { distance($0.position, value.location) < 50 }) {
-                            onDrawEdge(node.id, targetNode.id)
-                        }
-                        vm.drawStartNodeID = nil
-                        vm.currentDragLocation = nil
-                    }
-                }
-        )
         .contextMenu {
             Button(role: .destructive) {
                 withAnimation {
@@ -486,6 +590,55 @@ struct StateNodeView: View {
                 Label("Set as Start State", systemImage: "arrowshape.turn.up.left")
             }
         }
+        .overlay {
+            if node.isStartState {
+                HStack(spacing: 0) {
+                    Text("START")
+                        .font(.caption.bold())
+                        .lineLimit(1)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Color.primary)
+                        .foregroundColor(Color(UIColor.systemBackground))
+                        .clipShape(Capsule())
+                    
+                    Rectangle()
+                        .fill(Color.primary)
+                        .frame(width: 15, height: 4)
+                    
+                    Image(systemName: "arrowtriangle.right.fill")
+                        .resizable()
+                        .frame(width: 14, height: 16)
+                        .foregroundColor(.primary)
+                }
+                .fixedSize()
+                .offset(x: -75)
+                .allowsHitTesting(false)
+            }
+        }
+        .position(node.position)
+        .gesture(
+            DragGesture(minimumDistance: 10)
+                .onChanged { value in
+                    guard vm.simulationStatus != .running else { return }
+                    if isDrawMode {
+                        vm.drawStartNodeID = node.id
+                        vm.currentDragLocation = value.location
+                    } else {
+                        vm.moveNode(id: node.id, to: value.location)
+                    }
+                }
+                .onEnded { value in
+                    guard vm.simulationStatus != .running else { return }
+                    if isDrawMode {
+                        if let targetNode = vm.nodes.first(where: { distance($0.position, value.location) < 50 }) {
+                            onDrawEdge(node.id, targetNode.id)
+                        }
+                        vm.drawStartNodeID = nil
+                        vm.currentDragLocation = nil
+                    }
+                }
+        )
     }
     
     private func distance(_ p1: CGPoint, _ p2: CGPoint) -> CGFloat {

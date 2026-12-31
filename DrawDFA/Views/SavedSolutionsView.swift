@@ -180,15 +180,9 @@ struct SolutionCardRow: View {
 
 private struct LargerSheetPresentationModifier: ViewModifier {
     func body(content: Content) -> some View {
-        if #available(iOS 18.0, *) {
-            content
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
-                .presentationSizing(.page)
-        } else {
-            content
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
-        }
+        content
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+            .presentationSizing(.page)
     }
 }

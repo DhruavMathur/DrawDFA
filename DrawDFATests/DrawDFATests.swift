@@ -1463,4 +1463,83 @@ final class Stage6IntegrationTests: XCTestCase {
     }
 }
 
+final class InfiniteCanvasCameraTests: XCTestCase {
+    
+    func testClampCanvasScaleEnforcesBounds() {
+        XCTAssertEqual(MachineViewModel.clampCanvasScale(0.1), MachineViewModel.minCanvasScale)
+        XCTAssertEqual(MachineViewModel.clampCanvasScale(1.0), 1.0)
+        XCTAssertEqual(MachineViewModel.clampCanvasScale(1.75), 1.75)
+        XCTAssertEqual(MachineViewModel.clampCanvasScale(5.0), MachineViewModel.maxCanvasScale)
+    }
+    
+    func testScreenToWorldAccountsForOffsetAndScale() {
+        let screenPoint = CGPoint(x: 350, y: 260)
+        let offset = CGSize(width: 50, height: -40)
+        let scale: CGFloat = 2.0
+        
+        let world = MachineViewModel.screenToWorld(screenPoint, offset: offset, scale: scale)
+        XCTAssertEqual(world.x, 150, accuracy: 0.001)
+        XCTAssertEqual(world.y, 150, accuracy: 0.001)
+    }
+    
+    func testZoomedOffsetKeepsAnchorPointStationary() {
+        let initialOffset = CGSize(width: 40, height: -20)
+        let initialScale: CGFloat = 1.0
+        let newScale: CGFloat = 1.8
+        let anchor = CGPoint(x: 300, y: 250)
+        
+        let worldBefore = MachineViewModel.screenToWorld(anchor, offset: initialOffset, scale: initialScale)
+        let adjustedOffset = MachineViewModel.zoomedOffset(
+            from: initialOffset,
+            currentScale: initialScale,
+            newScale: newScale,
+            anchor: anchor
+        )
+        let worldAfter = MachineViewModel.screenToWorld(anchor, offset: adjustedOffset, scale: newScale)
+        
+        XCTAssertEqual(worldAfter.x, worldBefore.x, accuracy: 0.001)
+        XCTAssertEqual(worldAfter.y, worldBefore.y, accuracy: 0.001)
+    }
+    
+    @MainActor
+    func testClearAndRecenterResetOffsetAndScale() {
+        let vm = MachineViewModel()
+        vm.canvasOffset = CGSize(width: 120, height: -80)
+        vm.canvasScale = 1.6
+        XCTAssertTrue(vm.isCanvasTransformed)
+        
+        vm.recenterCanvas()
+        XCTAssertEqual(vm.canvasOffset, .zero)
+        XCTAssertEqual(vm.canvasScale, 1.0)
+        XCTAssertFalse(vm.isCanvasTransformed)
+        
+        vm.canvasOffset = CGSize(width: -200, height: 150)
+        vm.canvasScale = 0.6
+        XCTAssertTrue(vm.isCanvasTransformed)
+        
+        vm.clearCanvas()
+        XCTAssertEqual(vm.canvasOffset, .zero)
+        XCTAssertEqual(vm.canvasScale, 1.0)
+        XCTAssertFalse(vm.isCanvasTransformed)
+    }
+    
+    @MainActor
+    func testIsCanvasTransformedTracksPanAndZoomIndependently() {
+        let vm = MachineViewModel()
+        XCTAssertFalse(vm.isCanvasTransformed)
+        
+        vm.canvasOffset = CGSize(width: 10, height: 0)
+        XCTAssertTrue(vm.isCanvasTransformed)
+        
+        vm.canvasOffset = .zero
+        XCTAssertFalse(vm.isCanvasTransformed)
+        
+        vm.canvasScale = 1.25
+        XCTAssertTrue(vm.isCanvasTransformed)
+        
+        vm.canvasScale = 1.0
+        XCTAssertFalse(vm.isCanvasTransformed)
+    }
+}
+
 
