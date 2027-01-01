@@ -704,7 +704,17 @@ struct GameOverlayView: View {
         }
 
         .onDisappear {
+            UIResponder.dismissKeyboard()
             gameManager.cancelPrefetchTasks()
+        }
+        .onChange(of: isOverlayExpanded) { _, isExpanded in
+            if isExpanded { UIResponder.dismissKeyboard() }
+        }
+        .onChange(of: gameManager.currentLevel?.id) { _, _ in
+            UIResponder.dismissKeyboard()
+        }
+        .onChange(of: gameManager.isGeneratingAILevel) { _, isGenerating in
+            if isGenerating { UIResponder.dismissKeyboard() }
         }
         .environmentObject(gameManager)
     }

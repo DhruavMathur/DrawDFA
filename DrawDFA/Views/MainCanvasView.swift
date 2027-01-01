@@ -27,8 +27,14 @@ struct MainCanvasView: View {
     @State private var showingInfoSheet = false
     @State private var showingSavedSolutionsSheet = false
     @State private var editingTransition: EditingTransitionRef? = nil
+    @FocusState private var isTestStringFocused: Bool
     @GestureState private var activePanDelta: CGSize = .zero
     @GestureState private var pinchState = PinchState()
+    
+    private func dismissKeyboard() {
+        isTestStringFocused = false
+        UIResponder.dismissKeyboard()
+    }
     
     private var currentTransform: (offset: CGSize, scale: CGFloat) {
         guard let anchor = pinchState.anchor else {
@@ -77,6 +83,10 @@ struct MainCanvasView: View {
                     .contentShape(Rectangle())
                     .clipped()
                     .onTapGesture { location in
+                        if isTestStringFocused {
+                            dismissKeyboard()
+                            return
+                        }
                         guard vm.simulationStatus != .running else { return }
                         let worldPoint = MachineViewModel.screenToWorld(
                             location,
@@ -91,6 +101,11 @@ struct MainCanvasView: View {
                         DragGesture(minimumDistance: 6)
                             .updating($activePanDelta) { value, state, _ in
                                 state = value.translation
+                            }
+                            .onChanged { _ in
+                                if isTestStringFocused {
+                                    dismissKeyboard()
+                                }
                             }
                             .onEnded { value in
                                 vm.canvasOffset.width += value.translation.width
@@ -185,6 +200,18 @@ struct MainCanvasView: View {
         .sheet(item: $editingTransition) { ref in
             TransitionSymbolsSheet(transitionID: ref.id, vm: vm)
         }
+        .onChange(of: showingInfoSheet) { _, isPresented in
+            if isPresented { dismissKeyboard() }
+        }
+        .onChange(of: showingSavedSolutionsSheet) { _, isPresented in
+            if isPresented { dismissKeyboard() }
+        }
+        .onChange(of: showingSymbolAlert) { _, isPresented in
+            if isPresented { dismissKeyboard() }
+        }
+        .onChange(of: editingTransition?.id) { _, newID in
+            if newID != nil { dismissKeyboard() }
+        }
     }
     
     // MARK: - Subviews
@@ -192,6 +219,7 @@ struct MainCanvasView: View {
     private var regularTopHeader: some View {
         HStack(spacing: 12) {
             Button(action: {
+                dismissKeyboard()
                 dismiss()
             }) {
                 Image(systemName: "chevron.left")
@@ -209,6 +237,7 @@ struct MainCanvasView: View {
             Spacer()
             
             Button(action: {
+                dismissKeyboard()
                 showingSavedSolutionsSheet = true
             }) {
                 Image(systemName: "bookmark")
@@ -221,6 +250,7 @@ struct MainCanvasView: View {
             .accessibilityLabel("Saved Solutions")
             
             Button(action: {
+                dismissKeyboard()
                 showingInfoSheet = true
             }) {
                 Image(systemName: "info.circle")
@@ -233,6 +263,7 @@ struct MainCanvasView: View {
             .accessibilityLabel("Help & Info")
             
             Button(action: {
+                dismissKeyboard()
                 withAnimation(.easeInOut(duration: 0.2)) {
                     isDrawModeEnabled.toggle()
                 }
@@ -254,6 +285,7 @@ struct MainCanvasView: View {
             
             if gameManager.currentMode != .endlessAI {
                 Button(action: {
+                    dismissKeyboard()
                     vm.loadDemo()
                 }) {
                     Text("Load Demo: Ends in '01'")
@@ -273,6 +305,7 @@ struct MainCanvasView: View {
     private var compactTopHeader: some View {
         HStack(spacing: 8) {
             Button(action: {
+                dismissKeyboard()
                 dismiss()
             }) {
                 Image(systemName: "chevron.left")
@@ -291,6 +324,7 @@ struct MainCanvasView: View {
             Spacer()
             
             Button(action: {
+                dismissKeyboard()
                 withAnimation(.easeInOut(duration: 0.2)) {
                     isDrawModeEnabled.toggle()
                 }
@@ -309,6 +343,7 @@ struct MainCanvasView: View {
             .accessibilityValue(isDrawModeEnabled ? "On" : "Off")
             
             Button(action: {
+                dismissKeyboard()
                 showingInfoSheet = true
             }) {
                 Image(systemName: "info.circle")
@@ -322,6 +357,7 @@ struct MainCanvasView: View {
             
             if gameManager.currentMode == .endlessAI {
                 Button(action: {
+                    dismissKeyboard()
                     showingSavedSolutionsSheet = true
                 }) {
                     Image(systemName: "bookmark")
@@ -335,12 +371,14 @@ struct MainCanvasView: View {
             } else {
                 Menu {
                     Button {
+                        dismissKeyboard()
                         showingSavedSolutionsSheet = true
                     } label: {
                         Label("Saved Solutions", systemImage: "bookmark")
                     }
                     
                     Button {
+                        dismissKeyboard()
                         vm.loadDemo()
                     } label: {
                         Label("Load Demo: Ends in '01'", systemImage: "sparkles")
@@ -363,6 +401,7 @@ struct MainCanvasView: View {
     private var regularBottomControls: some View {
         HStack(spacing: 14) {
             Button(action: {
+                dismissKeyboard()
                 withAnimation(.easeInOut(duration: 0.2)) {
                     vm.enforceStrictDFA.toggle()
                 }
@@ -392,6 +431,11 @@ struct MainCanvasView: View {
                 .keyboardType(.asciiCapable)
                 .autocorrectionDisabled(true)
                 .textInputAutocapitalization(.never)
+                .submitLabel(.done)
+                .focused($isTestStringFocused)
+                .onSubmit {
+                    dismissKeyboard()
+                }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 14)
                 .frame(maxWidth: 360)
@@ -399,6 +443,7 @@ struct MainCanvasView: View {
             
             let isRunning = vm.simulationStatus == .running
             Button(action: {
+                dismissKeyboard()
                 if isRunning {
                     vm.resetSimulation()
                 } else {
@@ -424,6 +469,7 @@ struct MainCanvasView: View {
             
             if vm.isCanvasTransformed {
                 Button(action: {
+                    dismissKeyboard()
                     withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
                         vm.recenterCanvas()
                     }
@@ -448,6 +494,7 @@ struct MainCanvasView: View {
     private var compactBottomControls: some View {
         HStack(spacing: 8) {
             Button(action: {
+                dismissKeyboard()
                 withAnimation(.easeInOut(duration: 0.2)) {
                     vm.enforceStrictDFA.toggle()
                 }
@@ -476,6 +523,11 @@ struct MainCanvasView: View {
                 .keyboardType(.asciiCapable)
                 .autocorrectionDisabled(true)
                 .textInputAutocapitalization(.never)
+                .submitLabel(.done)
+                .focused($isTestStringFocused)
+                .onSubmit {
+                    dismissKeyboard()
+                }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)
                 .frame(maxWidth: .infinity)
@@ -483,6 +535,7 @@ struct MainCanvasView: View {
             
             let isRunning = vm.simulationStatus == .running
             Button(action: {
+                dismissKeyboard()
                 if isRunning {
                     vm.resetSimulation()
                 } else {
@@ -508,6 +561,7 @@ struct MainCanvasView: View {
             
             if vm.isCanvasTransformed {
                 Button(action: {
+                    dismissKeyboard()
                     withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
                         vm.recenterCanvas()
                     }
@@ -1155,6 +1209,12 @@ struct TransitionSymbolsSheet: View {
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+    }
+}
+
+extension UIResponder {
+    static func dismissKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 }
 
